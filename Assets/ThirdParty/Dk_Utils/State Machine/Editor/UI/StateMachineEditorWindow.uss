@@ -1,0 +1,134 @@
+:root {
+}
+
+#MainList {
+}
+
+VisualElement > #MainList > .unity-collection-view__scroll-view > #unity-content-and-vertical-scroll-container > #unity-content-viewport > #unity-content-container {
+    flex-direction: row;
+}
+
+VisualElement > #MainList > .unity-collection-view__scroll-view {
+    flex-grow: 1;
+}
+
+#MainList > #Unity-content-container .unity-list-view__item {
+    flex-grow: 1;
+}
+
+.sm-item-template-group {
+    flex-grow: 0;
+    flex-shrink: 0;
+    flex-direction: row;
+    align-items: center;
+    border-left-color: rgb(60, 60, 60);
+    border-right-color: rgb(60, 60, 60);
+    border-top-color: rgb(60, 60, 60);
+    border-bottom-color: rgb(60, 60, 60);
+    margin-top: 5px;
+    margin-right: 3px;
+    margin-bottom: 3px;
+    margin-left: 3px;
+    padding-top: 2px;
+    padding-right: 2px;
+    padding-bottom: 2px;
+    padding-left: 2px;
+    background-color: rgb(60, 60, 60);
+}
+
+.debug-header {
+    background-color: rgb(64, 157, 102);
+}
+
+.clear-list {
+    border-bottom-width: 1px;
+    border-bottom-color: rgb(45, 45, 45);
+    background-color: rgb(60, 60, 60);
+}
+
+.clear-list-header {
+    flex-direction: row;
+    border-bottom-width: 1px;
+    border-bottom-color: rgb(45, 45, 45);
+    background-color: rgb(77, 77, 77);
+    justify-content: center;
+    align-items: center;
+}
+
+.clear-list-header-label {
+    flex-grow: 1;
+    flex-shrink: 1;
+    -unity-text-align: middle-center;
+    -unity-font-style: bold;
+}
+
+.clear-list-element.unity-list-view__item {
+    background-color: rgb(60, 60, 60);
+}
+
+.clear-list-element.unity-list-view__item:hover {
+    background-color: rgb(56, 56, 56);
+}
+
+.clear-list-element.unity-collection-view__item--selected {
+    background-color: rgb(52, 52, 52);
+}
+
+.clear-list-element.unity-list-view__item--selected:hover {
+    background-color: rgb(60, 60, 60);
+}
+
+.state {
+    flex-grow: 1;
+    background-color: rgb(77, 77, 77);
+}
+
+.state-header {
+    -unity-font-style: bold;
+}
+
+.state-body {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-direction: column;
+    align-items: stretch;
+    margin-left: 4px;
+}
+
+.state-footer {
+    flex-grow: 0;
+    flex-direction: row;
+    align-items: center;
+}
+
+.active-state {
+    background-color: rgb(64, 157, 102);
+}
+
+.enter-state {
+    background-color: rgb(44, 93, 135);
+}
+
+.exit-state {
+    background-color: rgb(134, 27, 45);
+}
+
+.status-running {
+    color: rgb(64, 157, 102);
+}
+
+.default-property-label {
+}
+
+.inspector-header {
+    flex-grow: 0;
+    flex-shrink: 0;
+    margin-top: 3px;
+    margin-right: 0;
+    margin-bottom: 0;
+    margin-left: 0;
+}
+
+
+
+

@@ -1,0 +1,48 @@
+<ui:UXML xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" noNamespaceSchemaLocation="../../../../../../UIElementsSchema/UIElements.xsd" editor-extension-mode="True">
+    <Style src="project://database/Assets/ThirdParty/Dk_Utils/State%20Machine/Editor/UI/StateMachineEditorWindow.uss?fileID=7433441132597879392&amp;guid=8c91da514b71a1b48a798a09910f4c87&amp;type=3#StateMachineEditorWindow"/>
+    <ui:VisualElement style="flex-grow: 1;">
+        <ui:VisualElement name="DebugHeader" style="flex-grow: 0; flex-shrink: 0; flex-direction: row;">
+            <ui:VisualElement style="flex-grow: 1; flex-shrink: 1;"/>
+            <uie:ObjectField label="" enabled="false" allow-scene-objects="true" name="Target"/>
+            <ui:Button text="Select Target" name="SelectTarget" icon-image=""/>
+            <ui:Toggle label="" toggle-on-label-click="false" name="EnableDebugging"/>
+        </ui:VisualElement>
+        <ui:VisualElement style="flex-grow: 1; flex-direction: row;">
+            <Dk_Utils.Editor.TwoPlaneSplitView use-First-Plane="false" reverse="false" name="PlaneContainer" enabled="true" Orientation="Horizontal" Length="50%" divider-width="3" divider-color="rgb(76, 76, 76)" style="width: 100%; height: 100%; padding-top: 5px; padding-right: 5px; padding-bottom: 5px; padding-left: 5px;"/>
+            <Dk_Utils.Editor.TwoPlaneSplitView use-First-Plane="false" reverse="false" name="SidePanel" enabled="true" Orientation="Vertical" Length="50%" divider-width="3" divider-color="rgb(76, 76, 76)" style="width: 100%; height: 100%; padding-top: 5px; padding-right: 5px; padding-bottom: 5px; padding-left: 5px;"/>
+            <ui:VisualElement name="Blackboard"/>
+            <ui:VisualElement name="Inspector" style="padding-top: 0; padding-right: 0; padding-bottom: 0; padding-left: 0; margin-top: 3px; flex-shrink: 1;">
+                <ui:VisualElement name="InspectorHeader" class="inspector-header">
+                    <ui:Label text="Label" name="Title" style="background-color: rgb(77, 77, 77); padding-top: 2px; padding-bottom: 2px; padding-left: 5px; -unity-font-style: bold; margin-bottom: 3px;"/>
+                </ui:VisualElement>
+                <ui:ScrollView name="" mode="Vertical" horizontal-scroller-visibility="Hidden" style="flex-shrink: 1;">
+                    <ui:VisualElement name="InspectorBody" style="flex-grow: 1; flex-shrink: 1;"/>
+                    <ui:VisualElement name="Variables" style="flex-grow: 1;">
+                        <ui:VisualElement name="" class="inspector-header" style="flex-grow: 0; flex-shrink: 0;">
+                            <ui:Label text="Variables" name="Title" style="background-color: rgb(77, 77, 77); padding-top: 2px; padding-bottom: 2px; padding-left: 5px; -unity-font-style: bold; margin-bottom: 3px;"/>
+                        </ui:VisualElement>
+                        <ui:ListView name="VariablesList" virtualization-method="DynamicHeight" show-bound-collection-size="false" allow-add="false" allow-remove="false" show-foldout-header="true" reorderable="true" selection-type="None"/>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="Behavior" style="flex-grow: 1;">
+                        <ui:VisualElement name="" class="inspector-header">
+                            <ui:Label text="Behaviors" name="Title" style="background-color: rgb(77, 77, 77); padding-top: 2px; padding-bottom: 2px; padding-left: 5px; -unity-font-style: bold; margin-bottom: 3px;"/>
+                        </ui:VisualElement>
+                        <ui:ListView name="BehaviorList" virtualization-method="DynamicHeight" show-bound-collection-size="false" allow-add="false" allow-remove="false" show-foldout-header="true" reorderable="true" selection-type="None"/>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="Modifier" style="flex-grow: 1; flex-shrink: 0;">
+                        <ui:VisualElement name="" class="inspector-header">
+                            <ui:Label text="Modifiers" name="Title" style="background-color: rgb(77, 77, 77); padding-top: 2px; padding-bottom: 2px; padding-left: 5px; -unity-font-style: bold; margin-bottom: 3px;"/>
+                        </ui:VisualElement>
+                        <ui:Label text="" name="ModifierLabel" style="flex-grow: 0;"/>
+                        <ui:Label text="" name="OverrideModifierLabel" style="flex-grow: 0;"/>
+                    </ui:VisualElement>
+                </ui:ScrollView>
+            </ui:VisualElement>
+            <ui:VisualElement name="MainPanel" style="flex-grow: 1; width: 100%; height: 100%; padding-right: 3px; padding-top: 3px; padding-bottom: 3px; padding-left: 3px;">
+                <ui:ListView virtualization-method="DynamicHeight" selection-type="None" show-foldout-header="true" horizontal-scrolling="false" reorderable="true" name="StateContainer"/>
+                <ui:VisualElement style="flex-grow: 0; flex-shrink: 0; height: 2px; margin-top: 4px; margin-right: 0; margin-bottom: 4px; margin-left: 0; background-color: rgb(77, 77, 77);"/>
+                <ui:ListView virtualization-method="DynamicHeight" selection-type="None" show-foldout-header="true" horizontal-scrolling="false" reorderable="true" name="ServiceContainer"/>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

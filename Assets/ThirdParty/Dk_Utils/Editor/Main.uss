@@ -1,0 +1,50 @@
+#GenericValue.hide-property-toggle > Foldout > #unity-content {
+    display: flex;
+    margin-left: 2px;
+}
+
+#GenericValue.hide-property-toggle > Foldout > Toggle > VisualElement {
+    height: 0;
+}
+
+.dark-bg {
+    background-color: rgba(88, 88, 88, 0.32);
+}
+
+.display-none {
+    display: none;
+}
+
+.custom-picker-window-item-icon {
+    height : 15px;
+    width : 15px;
+}
+.custom-picker-window-item-more-icon {
+    height : 15px;
+    width : 11px;
+    font-size: 11px;
+    margin: 0px;
+    padding: 0px;
+}
+
+.custom-picker-window-item, .custom-picker-window-item.unity-list-view__item {
+    background-color: rgba(90, 90, 90, 100);
+    flex-direction: row;
+    padding : 2px;
+    padding-right:0px;
+
+    padding-left: 3px;
+    height: 20px;
+    align-items: center;
+    border-width:1px;
+    border-color: rgb(60,60,60);
+    font-size:10px;
+}
+
+.custom-picker-window-item-text{
+    flex-grow: 1;
+}
+
+.custom-picker-window-item:hover {
+    background-color: rgba(66, 66, 66, 255);
+}
