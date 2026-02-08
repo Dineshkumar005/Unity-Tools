@@ -1,13 +1,16 @@
 # Ignore everything by default
 *
 
+![Unity](https://img.shields.io/badge/Unity-2021%2B-black)
+![License](https://img.shields.io/badge/License-Personal%20Use-blue)
+
 # Allow important root files
 !LICENSE.md
 !README.md
 !.gitignore
 
 !Assets/
-!Assets/**
+!Assets/**z
 !Releases/
 !Releases/**
 
