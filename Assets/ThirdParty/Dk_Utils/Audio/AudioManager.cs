@@ -3,10 +3,11 @@ using Dk_Utils.ObjectPooling;
 using Dk_Utils.Tools;
 using UnityEngine;
 
-namespace Dk_Utils.Audio
+namespace Dk_Utils.AudioTools
 {
     public class AudioManager : MonoBehaviour
     {
+        private const string POOL_NAME = "AudioSourcePool";
 
         [System.Serializable]
         public struct VolumeSettings {
@@ -21,41 +22,63 @@ namespace Dk_Utils.Audio
             public float EffectiveSfx => SFX * Master;
             public float EffectiveUI => UI * Master;
             public float EffectiveVoice => Voice * Master;
+
+            public VolumeSettings(float volume = 1) {
+                Music = volume;
+                SFX = volume;
+                UI = volume;
+                Voice = volume;
+                Master = volume;
+            }
         }
 
-        public static VolumeSettings volume;
+        public static VolumeSettings volume = new VolumeSettings(1);
 
 
-        [SerializeField] private AudioSource musicSource;
-        [SerializeField] private AudioSource sfxSource;
-        [SerializeField] private AudioSource uiSource;
-        [SerializeField] private AudioSource voiceSource;
+        [SerializeField] private AudioPlayer musicSource;
+        [SerializeField] private AudioPlayer sfxSource;
+        [SerializeField] private AudioPlayer uiSource;
+        [SerializeField] private AudioPlayer voiceSource;
+
+        public PoolConfig poolConfig = new PoolConfig(POOL_NAME) {
+            initialSize = 20,
+            autoExpand = true,
+            maxSize = 40,
+            create = () => {
+                GameObject obj = new GameObject("Pooled AudioPlayer");
+                AudioSource audioSource = obj.AddComponent<AudioSource>();
+                PooledObject pooledObject = obj.AddComponent<PooledObject>();
+                AudioPlayer audioPlayer = obj.AddComponent<AudioPlayer>();
+                return pooledObject;
+            },
+            //disableOnReturn = true
+        };
 
 
-        private AudioSource defaultMusicSource;
-        private AudioSource defaultSFXSource;
-        private AudioSource defaultUISource;
-        private AudioSource defaultVoiceSource;
+        private AudioPlayer defaultMusicSource;
+        private AudioPlayer defaultSFXSource;
+        private AudioPlayer defaultUISource;
+        private AudioPlayer defaultVoiceSource;
 
-        public AudioSource MusicSource {
+        public AudioPlayer MusicSource {
             get {
-                return musicSource ?? defaultUISource;
+                return musicSource ?? defaultMusicSource;
             }
             set => musicSource = value;
         }
-        public AudioSource SFXSource {
+        public AudioPlayer SFXSource {
             get {
-                return sfxSource ?? defaultMusicSource;
+                return sfxSource ?? defaultSFXSource;
             }
             set => sfxSource = value;
         }
-        public AudioSource UISource {
+        public AudioPlayer UISource {
             get {
-                return uiSource ?? defaultVoiceSource;
+                return uiSource ?? defaultUISource;
             }
             set => uiSource = value;
         }
-        public AudioSource VoiceSource {
+        public AudioPlayer VoiceSource {
             get {
                 return voiceSource ?? defaultVoiceSource;
             }
@@ -66,19 +89,10 @@ namespace Dk_Utils.Audio
         private EventChannel eventChannel;
 
         protected void Awake() {
-            defaultMusicSource = new GameObject("Music Source").AddComponent<AudioSource>();
-            defaultMusicSource.transform.SetParent(transform, false);
-
-            defaultSFXSource = new GameObject("SFX Source").AddComponent<AudioSource>();
-            defaultSFXSource.transform.SetParent(transform, false);
-
-            defaultUISource = new GameObject("UI Source").AddComponent<AudioSource>();
-            defaultUISource.transform.SetParent(transform, false);
-
-            defaultVoiceSource = new GameObject("Music Source").AddComponent<AudioSource>();
-            defaultVoiceSource.transform.SetParent(transform, false);
-
-
+            defaultMusicSource = CreateAudioPlayer("Music Source");
+            defaultSFXSource = CreateAudioPlayer("SFX Source");
+            defaultUISource = CreateAudioPlayer("UI Source");
+            defaultVoiceSource = CreateAudioPlayer("Music Source");
 
             eventChannel = EventRegistry.GetOrCreateEventChannel("Audio");
             eventChannel.AddListener(
@@ -87,132 +101,61 @@ namespace Dk_Utils.Audio
                     Callback = OnAudioEvent
                 });
 
-            ObjectPool.CreateObjectPool(this, new PoolConfig("AudioSourcePool") {
-                initialSize = 10,
-                autoExpand = true,
-                maxSize = 15,
-                poolParent = transform,
-                create = () => {
-                    GameObject obj = new GameObject("AudioManager");
-                    AudioSource audioSource = obj.AddComponent<AudioSource>();
-                    PooledObject pooledObject = obj.AddComponent<PooledObject>();
-                    return pooledObject;
-                },
-                disableOnReturn = false
-            });
+            if(poolConfig.prefab == null) {
+                ObjectPool.CreateObjectPool(this, poolConfig);
+            }
+        }
+
+        private AudioPlayer CreateAudioPlayer(string name) {
+            var go = new GameObject(name);
+            go.transform.SetParent(transform);
+
+            go.AddComponent<AudioSource>();
+            return go.AddComponent<AudioPlayer>();
         }
 
         private void OnAudioEvent(EventListenerCallbackContext cc) {
             if (cc.EventData is Audio audio) {
-                AudioSource audioSource = PlayAudio(audio);
-                cc.Respond(this, audioSource);
+                cc.Respond(this, PlayAudio(audio));
             }
         }
 
-        private AudioSource PlayAudio(Audio audio) {
-            AudioSource source = null;
+        private bool PlayAudio(Audio audio) {
+            if (audio == null || audio.clip == null)
+                return false;
 
-            if (audio.config.requiresSeparateSource) {
-                source = ObjectPool.GetPooledObject<AudioSource>("AudioSourcePool", true);
+            AudioPlayer player = null;
 
-                if (source == null) {
-                    Debug.LogError("Failed to get AudioSource from pool");
-                    return null;
-                }
-
-
-                if (audio.config.hasParentTransform) {
-                    if (audio.config.parentTransform == null) {
-                        Debug.LogError("Parent transform is null, cannot set parent for audio source.");
-                        return null;
-                    }
-
-                    source.transform.SetParent(audio.config.parentTransform, false);
-                }
-            }
-            else if (audio.config.overridePosition) {
-                AudioSource.PlayClipAtPoint(audio.clip, audio.config.position, audio.volume);
-                return null;
+            if (audio.config.requiresSeparateSource || audio.config.overridePosition) {
+                player = ObjectPool.GetPooledObject<AudioPlayer>(poolConfig.poolName, true);
             }
             else {
                 switch (audio.type) {
                     case Audio.AudioType.Music:
-                        source = MusicSource;
+                        player = MusicSource;
                         break;
                     case Audio.AudioType.SFX:
-                        source = SFXSource;
+                        player = SFXSource;
+                        break;
+                    case Audio.AudioType.UI:
+                        player = UISource;
                         break;
                     case Audio.AudioType.Voice:
-                        source = UISource;
-                        break;
-                    default:
-                        source = ObjectPool.GetPooledObject<AudioSource>("AudioSourcePool", true);
-
-                        if (source == null) {
-                            Debug.LogError("Failed to get AudioSource from pool");
-                            return null;
-                        }
+                        player = VoiceSource;
                         break;
                 }
             }
 
-            if (source == null || audio.clip == null) {
-                Debug.LogWarning("Audio source or clip is null, cannot play audio.");
-                return null;
+            if (player == null) {
+                Debug.LogWarning("AudioPlayer not available.");
+                return false;
             }
 
-            switch (audio.type) {
-                case Audio.AudioType.Music:
-                    source.volume = volume.EffectiveMusic * audio.volume; 
-                    break;
-                case Audio.AudioType.SFX:
-                    source.volume = volume.EffectiveSfx * audio.volume;
-                    break;
-                case Audio.AudioType.Voice:
-                    source.volume = volume.EffectiveVoice * audio.volume;
-                    break;
-                case Audio.AudioType.UI:
-                    source.volume = volume.EffectiveUI * audio.volume;
-                    break;
-            }
+            if (audio.config.overridePosition)
+                player.transform.position = audio.config.position;
 
-            switch (audio.loopMode) {
-                case Audio.LoopMode.Loop:
-                    source.loop = true;
-                    break;
-                case Audio.LoopMode.Once:
-                    source.loop = false;
-                    Timing.StartWaitForSeconds(audio.clip.length, () => {
-                        Stop(audio, source);
-                    });
-                    break;
-                case Audio.LoopMode.OneShot:
-                    source.PlayOneShot(audio.clip, audio.volume);
-                    Timing.StartWaitForSeconds(audio.clip.length, () => {
-                        Stop(audio, source);
-                    });
-                    return null; // OneShot does not use the main source
-            }
-
-            source.clip = audio.clip;
-            source.Play();
-
-            return source;
-        }
-
-        public void Stop(Audio audio, AudioSource audioSource) {
-            if (audio == null || audioSource == null) {
-                return;
-            }
-
-            if (audioSource.isPlaying && audioSource.clip == audio.clip) {
-                audioSource.Stop();
-            }
-
-            if (audio.config.requiresSeparateSource) {
-                PooledObject pooledObject = audioSource.GetComponent<PooledObject>();
-                pooledObject?.ReturnToPool();
-            }
+            player.Play(audio);
+            return true;
         }
 
         private void OnDestroy() {

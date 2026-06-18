@@ -5,7 +5,7 @@ namespace Dk_Utils.StateMachine {
 
     [System.Serializable]
     public abstract class Service : ScriptableObject {
-        public RuntimeStateMachine RuntimeStateMachine {  get; private set; }
+        public StateMachine RuntimeStateMachine {  get; private set; }
         public BlackBoard BlackBoard => RuntimeStateMachine.BlackBoard;
         public bool isInitialized { get; private set; } = false;
 
@@ -15,36 +15,68 @@ namespace Dk_Utils.StateMachine {
 
         public bool Enabled => enabled;
 
-        internal void SetStateMachine(RuntimeStateMachine runtimeStateMachine) {
+        internal void SetStateMachine(StateMachine runtimeStateMachine) {
             this.RuntimeStateMachine = runtimeStateMachine;
         }
 
         private bool isRunning = false;
 
 
-        public void OnInitializeInternal() {
+        #region Initialize/Dispose
+        internal void InitializeInternal() {
             if (isInitialized) {
+                return;
+            }
+
+            isInitialized = true;
+            OnInitialize();
+        }
+
+        protected virtual void OnInitialize() {
+
+        }
+
+        internal void DisposeInternal() {
+            if (isInitialized) {
+                return;
+            }
+
+            isInitialized = false;
+            OnDispose();
+        }
+
+        protected virtual void OnDispose() {
+
+        }
+
+        #endregion
+
+
+
+        #region Start/End
+
+        internal void StartInternal() {
+            if (!isInitialized || !enabled) {
                 return;
             }
 
             isRunning = true;
-            OnInitialize();
-            isInitialized = true;
+            OnStart(RuntimeStateMachine.ServiceCallbacks);
         }
 
-        public virtual void OnInitialize() { }
+        protected virtual void OnStart(StateMachineCallbacks serviceCallbacks) { }
 
-        public void OnEndInternal() {
-            if (isInitialized) {
+
+        internal void EndInternal() {
+            if (!isInitialized || !isRunning) {
                 return;
             }
 
             isRunning = false;
-            isInitialized = false;
-            OnEnd();
+            OnEnd(RuntimeStateMachine.ServiceCallbacks);
         }
 
-        public virtual void OnEnd() { }
+        protected virtual void OnEnd(StateMachineCallbacks serviceCallbacks) { }
 
         public void SetEnabled(bool enable) {
             if (enable == enabled) return;
@@ -52,14 +84,15 @@ namespace Dk_Utils.StateMachine {
             enabled = enable;
 
             if (enable && !isRunning) {
-                isRunning = true;
-                OnInitialize();
+                StartInternal();
             } 
             else if (!enable && isRunning) {
-                OnEnd();
-                isRunning = false;
+                EndInternal();
             }
         }
+
+        #endregion
+
 
         public virtual Service Clone() {
             var clone = ScriptableObject.Instantiate(this);
@@ -78,7 +111,10 @@ namespace Dk_Utils.StateMachine {
 
         public Type GetServiceTye() => GetType();
 
-        public virtual Service GenerateRuntimeService(RuntimeStateMachine runtimeStateMachine) => Clone();
+        public virtual Service GenerateService() {
+            var clone = Clone();
+            return clone;
+        }
 
     }
 }

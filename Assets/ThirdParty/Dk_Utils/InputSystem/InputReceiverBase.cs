@@ -123,9 +123,9 @@ namespace Dk_Utils.Inputs
             bufferedInput.Use();
         }
 
-        public Action<T, InputAction.CallbackContext> started;
-        public Action<T, InputAction.CallbackContext> performed;
-        public Action<T, InputAction.CallbackContext> canceled;
+        public event Action<T, InputAction.CallbackContext> started;
+        public event Action<T, InputAction.CallbackContext> performed;
+        public event Action<T, InputAction.CallbackContext> canceled;
 
         internal void OnStarted(BufferedInput input, InputAction.CallbackContext context) {
             started?.Invoke(value, context);

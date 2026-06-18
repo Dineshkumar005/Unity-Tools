@@ -1,19 +1,27 @@
+using Dk_Utils.Extensions;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 
 namespace Dk_Utils.AI.Sensors {
     public class TargetTracker : MonoBehaviour {
+
+        #region fields
+
         [SerializeReference] public Sensor[] primarySensors;
         //[SerializeReference] public List<Sensor> secondarySensors;
+
+        private List<TargetValidator> validators = new List<TargetValidator>();
 
         private TargetInfo targetInfo;
         public float updateInterval = 0.2f;
         public bool checkForTarget = true;
 
+        [Header("Timing Settings")]
+        public float timeToLock = 0.5f;
+        public float searchDuration = 5.0f;
 
-        public Transform target => targetInfo.target;
+        public Transform target => targetInfo?.target;
 
         public Action<Transform> onTargetChange;
         public Action onTargetLost;
@@ -21,60 +29,143 @@ namespace Dk_Utils.AI.Sensors {
         private float updateTimer = 0;
         private bool targetLocked;
 
-        private readonly Dictionary<Transform, TargetInfo> _availableTargetsInfo = new();
+        private readonly Dictionary<Transform, TargetInfo> trackedTargets = new();
+        private readonly List<Transform> _availableTargetInfoBuffer = new();
+
+        #endregion
+
+        #region setup
 
         private void Awake() {
-            primarySensors = GetComponentsInChildren<Sensor>();
+            primarySensors = GetComponentsInChildren<Sensor>(true);
         }
 
-        private void Update() {
 
-            if (targetLocked) {
-                /*
+        private void OnEnable() {
+            if (primarySensors != null) {
                 foreach (var sensor in primarySensors) {
-                    if(sensor.IsTargetAvailable(target, out float distance)) {
-                        targetInfo.Update(sensor, distance);
-                    }
-                    else {
-                        targetInfo.Remove(sensor);
-
-                        if(targetInfo.Sensors.Count <= 0) {
-                            targetInfo = new();
-                        }
-                    }
+                    sensor.gameObject.SetActive(true);
                 }
 
-                if(target == null) {
-                    onTargetLost?.Invoke();
-
-
-                    onTargetChange?.Invoke(null);
-                    targetLocked = false;
+                foreach (var validator in validators) {
+                    validator.Reset();
                 }
-                */
-                return;
             }
+        }
 
+        private void OnDisable() {
+            if (primarySensors != null) {
+                foreach (var sensor in primarySensors) {
+                    sensor.gameObject.SetActive(false);
+                }
+            }
+        }
+
+        #endregion
+
+        #region Update
+
+        private void Update() {
+            ValidateLockedTarget();
+            RefreshCurrentTarget();
+        }
+
+        private void RefreshCurrentTarget() {
             if (!checkForTarget) {
                 return;
             }
 
             updateTimer -= Time.deltaTime;
-            if (updateTimer <= 0) {
-                updateTimer = updateInterval;
+            if (updateTimer > 0) {
+                return;
+            }
 
-                if(TryGetClosestTarget(out TargetInfo newTargetInfo) && target != newTargetInfo.target) {
-                    targetInfo = newTargetInfo;
-                    onTargetChange?.Invoke(newTargetInfo.target);
+            updateTimer = updateInterval;
+            RefreshAvailableTargets();
+
+            if (TryGetClosestTargetInfo(out TargetInfo newTargetInfo) && target != newTargetInfo.target) {
+                targetInfo = newTargetInfo;
+                onTargetChange?.Invoke(newTargetInfo.target);
+            }
+        }
+
+        private void ValidateLockedTarget() {
+            if (targetLocked) {
+                if (!ValidateCurrentTarget()) {
+                    targetLocked = false;
+                    targetInfo = null;
+                    onTargetLost?.Invoke();
+                    onTargetChange?.Invoke(null);
                 }
             }
         }
 
-        public bool IsTargetLocked() {
-            return targetLocked;
+
+        protected void RefreshAvailableTargets() {
+            //_availableTargetsInfo.Clear();
+
+            _availableTargetInfoBuffer.BufferKeys(trackedTargets);
+
+            foreach (var sensor in primarySensors) {
+                foreach (var availableTargetInfo in sensor.GetAvailableTargets()) {
+                    if (!PassesValidators(availableTargetInfo.target.gameObject)) {
+                        continue;
+                    }
+
+                    if (trackedTargets.TryGetValue(availableTargetInfo.target, out var targetInfo)) {
+                        targetInfo.Update(sensor, availableTargetInfo.distance);
+                        _availableTargetInfoBuffer.Remove(availableTargetInfo.target);
+                    }
+                    else {
+                        targetInfo = new TargetInfo(availableTargetInfo.target, availableTargetInfo.distance, sensor);
+                        trackedTargets[availableTargetInfo.target] = targetInfo;
+                    }
+                }
+            }
+
+            foreach (var transform in _availableTargetInfoBuffer) {
+                trackedTargets.Remove(transform);
+            }
         }
 
-        public bool IsTargetValid() {
+
+        #endregion
+
+        #region Utils
+
+        public bool HasLineOfSight(Transform target) {
+            if (target.TryGetComponent(out Collider collider)) {
+                foreach (var sensor in primarySensors) {
+                    if (sensor.HasLineOfSight(collider)) {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        public bool HasLineOfSight(Collider target) {
+            if(target ==  null) return false;
+
+            foreach (var sensor in primarySensors) {
+                if (sensor.HasLineOfSight(target)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private bool ValidateCurrentTarget() {
+            if(target == null || !target.gameObject.activeInHierarchy) {
+                return false;
+            }
+
+            if (!PassesValidators(target.gameObject)) {
+                return false;
+            }
+
             foreach (var sensor in primarySensors) {
                 if (sensor.IsTargetAvailable(target, out float distance)) {
                     targetInfo.Update(sensor, distance);
@@ -82,7 +173,14 @@ namespace Dk_Utils.AI.Sensors {
                 else {
                     targetInfo.Remove(sensor);
 
-                    if (targetInfo.Sensors.Count <= 0) {
+                    //if (targetInfo.Sensors.Count <= 0) {
+                    //    return false;
+                    //}
+                }
+
+                if (targetInfo.Sensors.Count <= 0) {
+                    if (Time.time - targetInfo.lastDetectedTime > searchDuration) {
+                        targetInfo = null;
                         return false;
                     }
                 }
@@ -91,57 +189,72 @@ namespace Dk_Utils.AI.Sensors {
             return true;
         }
 
-        public bool TryGetClosestTarget(out Transform target) {
+        public bool TryGetClosestTargetTransform(out Transform target) {
             float closestDistance = float.MaxValue;
             target = null;
 
-            var availableTargetsInfo = GetAvailableTargetsInfo();
-
-            foreach (var availableTargetInfo in availableTargetsInfo) {
-                if(availableTargetInfo.distance < closestDistance) {
-                    closestDistance = availableTargetInfo.distance;
-                    target = availableTargetInfo.target;
+            foreach (var targetInfo in trackedTargets.Values) {
+                if(targetInfo.distance < closestDistance) {
+                    closestDistance = targetInfo.distance;
+                    target = targetInfo.target;
                 }
             }
 
             return target != null;
         }
 
-        public bool TryGetClosestTarget(out TargetInfo info) {
+        public bool TryGetClosestTargetInfo(out TargetInfo info) {
             float closestDistance = float.MaxValue;
-            info = new();
+            info = null;
 
-            var availableTargetsInfo = GetAvailableTargetsInfo();
 
-            foreach (var availableTargetInfo in availableTargetsInfo) {
-                if(availableTargetInfo.distance < closestDistance) {
-                    closestDistance = availableTargetInfo.distance;
-                    info = availableTargetInfo;
+            foreach (var targetInfo in trackedTargets.Values) {
+                if (!targetInfo.CanLock(timeToLock)) {
+                    continue;
+                }
+
+                if(targetInfo.distance < closestDistance) {
+                    closestDistance = targetInfo.distance;
+                    info = targetInfo;
                 }
             }
 
-            return info.target != null;
+            return info?.target != null;
         }
 
-        protected virtual List<TargetInfo> GetAvailableTargetsInfo() {
-            _availableTargetsInfo.Clear();
 
-            foreach (var sensor in primarySensors) {
-                foreach (var (target, distance) in sensor.GetAvailableTargets()) {
-                    if (_availableTargetsInfo.TryGetValue(target, out var targetInfo)) {
-                        targetInfo.Update(sensor, distance);
+        public bool TryGetTargetPosition(Transform target, out Vector3 position) {
+            position = Vector3.zero;
+            int n = 0;
+            if (target.TryGetComponent(out Collider collider)) {
+
+                foreach (var sensor in primarySensors) {
+                    int c = sensor.GetTargetPosition(collider, out var targetPosition);
+                    if (n < c) {
+                        position = targetPosition;
+                        n = c;
                     }
-                    else {
-                        targetInfo = new TargetInfo(target, distance, sensor);
-                        _availableTargetsInfo[target] = targetInfo;
-                    }
+                }
+
+                if (n > 0) {
+                    return true;
                 }
             }
 
-            return _availableTargetsInfo.Values.ToList();
+            return false;
         }
 
-        public void SetCheckForTargets(bool checkForTarget) {
+
+        #endregion
+
+        #region Taget Lock/Unlock
+
+        public bool IsTargetLocked() {
+            return targetLocked;
+        }
+
+
+        public void SetScanningEnabled(bool checkForTarget) {
             this.checkForTarget = checkForTarget;
 
             foreach (var sensor in primarySensors) {
@@ -154,40 +267,36 @@ namespace Dk_Utils.AI.Sensors {
                 return false;
             }
 
-            if(targetInfo.target != target) {
-                var newTargetInfo = new TargetInfo() {
-                    target = target,
-                };
+            if (targetInfo?.target == target) {
+                targetLocked = true;
+                updateTimer = 0;
+                return true;
+            }
 
-                foreach (var sensor in primarySensors) {
-                    if (sensor.IsTargetAvailable(target, out float distance)) {
-                        newTargetInfo.Update(sensor, distance);
-                        break;
-                    }
-                }
-
-                if(newTargetInfo.Sensors.Count < 0) {
-                    targetLocked = false;
-                    updateTimer = 0;
+            foreach(var validator in validators) {
+                if (!validator.IsValid(target.gameObject)) {
                     return false;
                 }
+            }
 
+            TargetInfo newTargetInfo = null;
+
+            if (trackedTargets.TryGetValue(target, out newTargetInfo)) {
                 targetInfo = newTargetInfo;
             }
             else {
+                newTargetInfo = new TargetInfo(target);
                 foreach (var sensor in primarySensors) {
                     if (sensor.IsTargetAvailable(target, out float distance)) {
-                        targetInfo.Update(sensor, distance);
-                    }
-                    else {
-                        targetInfo.Remove(sensor);
+                        newTargetInfo.Update(sensor, distance);
+
+                        targetInfo = newTargetInfo;
+                        break;
                     }
                 }
             }
 
-            
-
-            if(targetInfo.Sensors.Count <= 0) {
+            if(targetInfo == null) {
                 return false;
             }
 
@@ -198,31 +307,41 @@ namespace Dk_Utils.AI.Sensors {
 
         public bool UnlockTarget() {
             targetLocked = false;
-            targetInfo = new();
             updateTimer = 0;
 
-            if (TryGetClosestTarget(out TargetInfo newTargetInfo) && target != newTargetInfo.target) {
+            if (TryGetClosestTargetInfo(out TargetInfo newTargetInfo) && target != newTargetInfo.target) {
                 targetInfo = newTargetInfo;
                 onTargetChange?.Invoke(newTargetInfo.target);
+            }
+            else {
+                targetInfo = null;
             }
 
             return true;
         }
 
-        private void OnEnable() {
-            if (primarySensors != null) {
-                foreach (var sensor in primarySensors) {
-                    sensor.gameObject.SetActive(true);
-                }
-            }
+        #endregion
+
+        #region Validators
+
+        public void AddValidator(TargetValidator validator) {
+            if (validator == null || validators.Contains(validator)) return;
+            validators.Add(validator);
         }
 
-        private void OnDisable() {
-            if (primarySensors != null) {
-                foreach (var sensor in primarySensors) {
-                    sensor.gameObject.SetActive(false);
+        private bool PassesValidators(GameObject target) {
+            foreach (var validator in validators) {
+                if (!validator.IsValid(target)) {
+                    return false;
                 }
             }
+            return true;
         }
+
+        public void RemoveValidator(TargetValidator validator) {
+            validators.Remove(validator);
+        }
+
+        #endregion
     }
 }

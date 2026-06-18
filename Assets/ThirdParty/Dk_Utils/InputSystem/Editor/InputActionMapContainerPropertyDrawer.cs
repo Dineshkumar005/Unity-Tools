@@ -2,7 +2,7 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
 
-namespace Dk_Utils.Inputs
+namespace Dk_Utils.Inputs.Editor
 {
     [CustomPropertyDrawer(typeof(InputActionMapContainer))]
     public class InputActionMapContainerPropertyDrawer : PropertyDrawer

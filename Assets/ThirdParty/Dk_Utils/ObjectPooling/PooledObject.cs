@@ -9,34 +9,35 @@ namespace Dk_Utils.ObjectPooling
         public Action initialized;
         public Action reset;
 
-        public bool isBeingUsed { get; private set; } = false;
         public bool isInPool { get; private set; } = false;
-
-        public bool returnToPoolOnDisable = true;
-
         internal Pool pool;
 
-        private bool isQuitting;
+
+        //public bool returnToPoolOnDisable = true;
+        //public bool isBeingUsed { get; private set; } = false;
+        //private bool isQuitting;
 
 
         private void Awake() {
+            defaultPoolName = string.IsNullOrEmpty(defaultPoolName) ? gameObject.name : defaultPoolName;
+
             if(pool == null) {
                 pool = ObjectPool.GetOrCreatePool(this, defaultPoolName, gameObject);
 
                 isInPool = false;
-                isBeingUsed = true;
+                //isBeingUsed = true;
 
                 pool.AddObjectToPool(this);
             }
         }
 
         public void Use() {
-            isBeingUsed = true;
+            //isBeingUsed = true;
             isInPool = false;
         }
 
         public void Release() {
-            if (isBeingUsed) {
+            if (!isInPool) { // isBeingUsed
                 ReturnToPool();
                 Reset();
                 gameObject.SetActive(false);
@@ -45,8 +46,8 @@ namespace Dk_Utils.ObjectPooling
 
         private void Reset() {
             reset?.Invoke();
-            isBeingUsed = false;
             isInPool = true;
+            //isBeingUsed = false;
         }
 
         public void ReturnToPool() {
@@ -60,24 +61,36 @@ namespace Dk_Utils.ObjectPooling
             }
         }
 
-        private void OnApplicationQuit() {
-            isQuitting = true;
-        }
+        //private void OnApplicationQuit() {
+        //    isQuitting = true;
+        //}
 
-        private void OnDisable() {
-            if (isQuitting) {
-                return;
-            }
+        //private void OnDisable() {
+        //    if (isQuitting) {
+        //        return;
+        //    }
 
-            if (returnToPoolOnDisable) {
-                ReturnToPool();
-            }
+        //    if (returnToPoolOnDisable) {
+        //        ReturnToPool();
+        //    }
+        //}
+
+        internal void OnParticleSystemStopped() {
+            Release();
         }
 
         public static void Release(GameObject gameObject) {
             if(gameObject.TryGetComponent(out PooledObject pooledObject)) {
                 pooledObject.Release();
             }
+        }
+
+        internal void SetPoolName(string poolName) {
+            defaultPoolName = poolName;
+        }
+
+        public string GetPoolName() {
+            return pool.alias;
         }
     }
 }

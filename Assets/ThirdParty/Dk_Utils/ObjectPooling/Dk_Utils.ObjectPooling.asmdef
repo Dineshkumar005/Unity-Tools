@@ -1,0 +1,14 @@
+{
+    "name": "Dk_Utils.ObjectPooling",
+    "rootNamespace": "Dk_Utils.ObjectPooling",
+    "references": [],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

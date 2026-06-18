@@ -9,23 +9,23 @@ namespace Dk_Utils.StateMachine {
         public bool isInitialized { get; private set; } = false;
         public bool isInjected { get; internal set; } = false;
 
-        protected RuntimeState RuntimeState { get; private set; }
+        protected State State { get; private set; }
         protected BlackBoard BlackBoard {
             get {
-                if(RuntimeState is RuntimeStateMachine stateMachine) {
+                if(State is StateMachine stateMachine) {
                     return stateMachine.BlackBoard;
                 }
-                return RuntimeState.runtimeStateMachine.BlackBoard;
+                return State.StateMachine.BlackBoard;
             }
         }
 
 
-        public void Initialize(RuntimeState runtimeState, BlackBoard blackBoard, StateMachineCallbacks callbacks) {
+        public void Initialize(State state, BlackBoard blackBoard, StateMachineCallbacks callbacks) {
             if (isInitialized) {
                 return;
             }
 
-            this.RuntimeState = runtimeState;
+            this.State = state;
             isInitialized = true;
             OnInitialize();
         }
@@ -34,17 +34,17 @@ namespace Dk_Utils.StateMachine {
         protected virtual void OnDispose() { }
 
         public void Dispose() {
-            if (RuntimeState == null) {
+            if (State == null) {
                 return;
             }
 
-            if (RuntimeState.runtimeStateMachine != null) {
-                UnregisterCallbacks(RuntimeState.runtimeStateMachine.Callbacks);
+            if (State.StateMachine != null) {
+                UnregisterCallbacks(State.StateMachine.StateCallbacks);
             }
 
             OnDispose();
             
-            RuntimeState = null;
+            State = null;
             isInitialized = false;
         }
 
@@ -72,11 +72,11 @@ namespace Dk_Utils.StateMachine {
         }
 
         protected void RequestExit() {
-            RuntimeState.RequestExit();
+            State.RequestExit();
         }
 
         protected void RequestTransition(StateTransition transition = null) {
-            RuntimeState.RequestTransition(transition);
+            State.RequestTransition(transition);
         }
 
         public virtual object Clone() {
@@ -87,12 +87,12 @@ namespace Dk_Utils.StateMachine {
             return true;
         }
 
-        protected T GetState<T>() where T : State {
-            if (RuntimeState.definition == null) {
+        protected T GetStateAs<T>() where T : StateDefinition {
+            if (State.definition == null) {
                 return null;
             }
 
-            return RuntimeState.GetDefinition() as T;
+            return State.GetDefinition() as T;
         }
 
 

@@ -1,4 +1,3 @@
-using Dk_Utils.Editor;
 using Dk_Utils.EditorTools;
 using System;
 using System.Collections.Generic;
@@ -19,11 +18,16 @@ namespace Dk_Utils.StateMachine.Editor {
         internal VisualTreeAsset visualTreeAsset;
         internal VisualTreeAsset itemTemplate;
 
+        [System.Serializable]
+        public class DebugObject : ScriptableObject {
+            public StateMachine StateMachine;
+        }
 
-        public static void Open(StateMachine target) {
+
+        public static void Open(StateMachineDefinition target) {
             StateMachineEditorWindow[] windows = Resources.FindObjectsOfTypeAll<StateMachineEditorWindow>();
             foreach (StateMachineEditorWindow window in windows) {
-                if (window.stateMachine == target) {
+                if (window.stateDefinition == target) {
                     window.Focus();
                     return;
                 }
@@ -32,23 +36,49 @@ namespace Dk_Utils.StateMachine.Editor {
             StateMachineEditorWindow editorWindow = CreateWindow<StateMachineEditorWindow>(typeof(StateMachineEditorWindow), typeof(SceneView));
             editorWindow.Load(target);
 
-            editorWindow.titleContent = new GUIContent($"{target.name}", EditorGUIUtility.ObjectContent(null, typeof(StateMachine)).image);
+            editorWindow.titleContent = new GUIContent($"{target.name}", EditorGUIUtility.ObjectContent(null, typeof(StateMachineDefinition)).image);
+            editorWindow.Show();
+        }
+
+        public static void Open(StateMachine stateMachine) {
+            StateMachineEditorWindow[] windows = Resources.FindObjectsOfTypeAll<StateMachineEditorWindow>();
+            foreach (StateMachineEditorWindow window in windows) {
+                if (!window.subSMDebugMode) {
+                    continue;
+                }
+
+                if (window.stateMachine == stateMachine) {
+                    window.Focus();
+                    return;
+                }
+            }
+
+            StateMachineEditorWindow editorWindow = CreateWindow<StateMachineEditorWindow>(typeof(StateMachineEditorWindow), typeof(SceneView));
+            editorWindow.LoadSubSM(stateMachine);
+
+            editorWindow.titleContent = new GUIContent($"{stateMachine.definition.name}", EditorGUIUtility.ObjectContent(null, typeof(StateMachineDefinition)).image);
             editorWindow.Show();
         }
 
 
         [SerializeField]
-        private StateMachine stateMachine;
+        private StateMachineDefinition stateDefinition;
         [SerializeField] private bool debuggingEnabled = false;
 
-        private SerializedObject serializedObject;
-        private SerializedObject runtimeSerializedObject;
+        private SerializedObject stateDefinitionSerializedObject;
+        private SerializedObject stateMachineSerializedObject;
 
+        [SerializeField] protected ContextProviderView contextProviderView;
         [SerializeField] private StateView stateView;
         [SerializeField] private ServiceView serviceView;
         [SerializeField] private BlackBoardView blackBoardView;
         [SerializeField] private StateMachineInspector inspector;
 
+
+        #region sub-sm debug
+        private StateMachine subStateMachine;
+        private bool subSMDebugMode = false;
+        #endregion
 
         #region debug
         [SerializeField]
@@ -56,10 +86,14 @@ namespace Dk_Utils.StateMachine.Editor {
 
         private bool isDebugging = false;
 
-        private RuntimeStateMachine runtimeStateMachine {
+        private StateMachine stateMachine {
             get {
+                if (subSMDebugMode) {
+                    return subStateMachine;
+                }
+
                 if (target != null && target.TryGetComponent(out StateMachineRunner runner)) {
-                    return runner.RuntimeStateMachine;
+                    return runner.StateMachine;
                 }
                 return null;
             }
@@ -67,8 +101,17 @@ namespace Dk_Utils.StateMachine.Editor {
 
         #endregion
 
-        public void Load(StateMachine target) {
-            stateMachine = target;
+        public void Load(StateMachineDefinition target) {
+            stateDefinition = target;
+            Initialize();
+        }
+
+
+        public void LoadSubSM(StateMachine target) {
+            subStateMachine = target;
+            isDebugging = false;
+            subSMDebugMode = true;
+
             Initialize();
         }
 
@@ -76,16 +119,20 @@ namespace Dk_Utils.StateMachine.Editor {
             visualTreeAsset.CloneTree(rootVisualElement);
             SetUpPlanes();
 
-            if (stateMachine != null) {
+            if (stateDefinition != null || subSMDebugMode && subStateMachine != null) {
                 Initialize();
             }
         }
 
-        #region editor
+        #region state definition editor
 
         private void Initialize() {
-            serializedObject = new SerializedObject(stateMachine);
 
+            if (!subSMDebugMode) {  
+                stateDefinitionSerializedObject = new SerializedObject(stateDefinition);
+            }
+
+            InitializeContextProviderView();
             InitializeStateView();
             InitializeServiceView();
             InitializeBlackBoard();
@@ -118,13 +165,18 @@ namespace Dk_Utils.StateMachine.Editor {
             sidePanel.secondary.Add(inspector);
         }
 
+        private void InitializeContextProviderView() {
+            var listView = rootVisualElement.Q<ListView>("ContextProviderContainer");
+            contextProviderView = contextProviderView ?? new ContextProviderView();
+            contextProviderView.Initialize(listView);
+        }
+
 
         private void InitializeStateView() {
             var listView = rootVisualElement.Q<ListView>("StateContainer");
             stateView = stateView ?? new StateView();
             stateView.Initialize(listView);
         }
-
         private void InitializeServiceView() {
             var listView = rootVisualElement.Q<ListView>("ServiceContainer");
             serviceView = serviceView ?? new ServiceView();
@@ -142,9 +194,11 @@ namespace Dk_Utils.StateMachine.Editor {
             inspector = inspector ?? new StateMachineInspector();
             inspector.Initialize(inspectorField);
 
+            contextProviderView.OnRequestEdit -= inspector.DrawInspector;
             stateView.OnRequestEdit -= inspector.DrawInspector;
             serviceView.OnRequestEdit -= inspector.DrawInspector;
 
+            contextProviderView.OnRequestEdit += inspector.DrawInspector;
             stateView.OnRequestEdit += inspector.DrawInspector;
             serviceView.OnRequestEdit += inspector.DrawInspector;
 
@@ -155,29 +209,41 @@ namespace Dk_Utils.StateMachine.Editor {
         }
 
         private void ResetWindow() {
-            stateView.Reset();
+            contextProviderView?.Reset();
+            stateView?.Reset();
             serviceView?.Reset();
         }
 
         #endregion
 
-        #region runtime debugging
+        #region state machine debugging
 
         private void InitializeDebugger() {
             var debugToggle = rootVisualElement.Q<Toggle>("EnableDebugging");
-            debugToggle.RegisterValueChangedCallback((e) => TryEnableDebugger(e.newValue));
-            debugToggle.value = debuggingEnabled;
-
             var targetField = rootVisualElement.Q<ObjectField>("Target");
+            var selectTargetButton = rootVisualElement.Q<Button>("SelectTarget");
+
             targetField.allowSceneObjects = true;
             targetField.objectType = typeof(GameObject);
-            targetField.value = target;
 
-            var selectTargetButton = rootVisualElement.Q<Button>("SelectTarget");
-            selectTargetButton.RegisterCallback<ClickEvent>(e => GetRuntimeTargets(selectTargetButton, targetField));
-            selectTargetButton.SetEnabled(true);
+            if (subSMDebugMode) {
+                debugToggle.SetEnabled(false);
+                targetField.SetEnabled(false);
+                selectTargetButton.SetEnabled(false);
+                targetField.value = stateMachine.BlackBoard.GameObject;
+            }
+            else {
+                debugToggle.RegisterValueChangedCallback((e) => TryEnableDebugger(e.newValue));
+                debugToggle.value = debuggingEnabled;
 
-            TryEnableDebugger(debuggingEnabled);
+                targetField.value = target;
+                selectTargetButton.RegisterCallback<ClickEvent>(e => GetSceneObjectsWithStateDefinition(selectTargetButton, targetField));
+                selectTargetButton.SetEnabled(true);
+            }
+
+
+
+            TryEnableDebugger(subSMDebugMode || debuggingEnabled);
             UpdateDebugHeader();
         }
 
@@ -223,6 +289,19 @@ namespace Dk_Utils.StateMachine.Editor {
         }
 
         private void OnPlayModeStateChanged(PlayModeStateChange obj) {
+            if (subSMDebugMode) {
+                if(obj == PlayModeStateChange.ExitingPlayMode) {
+                    Close();
+                }
+
+                return;
+            }
+
+
+            if (isDebugging) {
+                inspector.ClearInspector();
+            }
+
             if (debuggingEnabled) {
                 if (obj == PlayModeStateChange.EnteredPlayMode) {
                     StartDebugging();
@@ -241,13 +320,25 @@ namespace Dk_Utils.StateMachine.Editor {
         }
 
         private void StartDebugging() {
-            if (!Application.isPlaying || target == null || !target.activeInHierarchy) {
+            if (!Application.isPlaying) {
+                return;
+            }
+
+            if((!subSMDebugMode || subStateMachine == null) && (target == null || !target.activeInHierarchy)) {
                 return;
             }
 
             isDebugging = true;
 
-            runtimeSerializedObject = new SerializedObject(target.GetComponent<StateMachineRunner>());
+            if (subSMDebugMode) {
+                var so = ScriptableObject.CreateInstance<DebugObject>();
+                so.StateMachine = stateMachine;
+                stateMachineSerializedObject = new SerializedObject(so);
+            }
+            else {
+                stateMachineSerializedObject = new SerializedObject(target.GetComponent<StateMachineRunner>());
+            }
+
 
             UpdateDebugHeader();
             UpdateViews();
@@ -261,7 +352,7 @@ namespace Dk_Utils.StateMachine.Editor {
             }
 
             isDebugging = false;
-            runtimeSerializedObject = null;
+            stateMachineSerializedObject = null;
             UpdateDebugHeader();
             UpdateViews();
             UpdateBlackboard();
@@ -271,34 +362,41 @@ namespace Dk_Utils.StateMachine.Editor {
             blackBoardView.UnbindBlackBoard();
             SerializedProperty blackboardProp = null;
             if (isDebugging) {
-                var runtimeSMProp = runtimeSerializedObject.FindProperty("RuntimeStateMachine");
-                blackboardProp = runtimeSMProp.FindPropertyRelative("<BlackBoard>k__BackingField");
+                var stateMachineProp = stateMachineSerializedObject.FindProperty("StateMachine");
+                blackboardProp = stateMachineProp.FindPropertyRelative("<BlackBoard>k__BackingField");
             }
             else {
-                blackboardProp = serializedObject.FindProperty("BlackBoard");
+                blackboardProp = stateDefinitionSerializedObject.FindProperty("BlackBoard");
             }
             blackBoardView.BindBlackBoard(blackboardProp);
         }
 
         private void UpdateViews() {
+            contextProviderView.Reset();
             stateView.Reset();
             serviceView.Reset();
 
             if (isDebugging) {
-                var runtimeSMProp = runtimeSerializedObject.FindProperty("RuntimeStateMachine");
+                var runtimeSMProp = stateMachineSerializedObject.FindProperty("StateMachine");
 
-                var runtimeStatesProp = runtimeSMProp.FindPropertyRelative("runtimeStates");
-                stateView.DrawRuntimeDebuggingView(runtimeStatesProp, runtimeStateMachine);
+                var runtimeStatesProp = runtimeSMProp.FindPropertyRelative("states");
+                stateView.DrawDebuggingView(runtimeStatesProp);
                 
-                var runtimeServicesProp = runtimeSMProp.FindPropertyRelative("runtimeServices");
-                serviceView.DrawRuntimeDebuggingView(runtimeServicesProp, runtimeStateMachine);
+                var runtimeServicesProp = runtimeSMProp.FindPropertyRelative("services");
+                serviceView.DrawDebuggingView(runtimeServicesProp);
+
+                var contextProvidersProp = runtimeSMProp.FindPropertyRelative("contextProviders");
+                contextProviderView.DrawDebuggingView(contextProvidersProp);
             }
             else {
-                var statesProp = serializedObject.FindProperty("states");
-                stateView.DrawDefault(statesProp, stateMachine);
+                var statesProp = stateDefinitionSerializedObject.FindProperty("states");
+                stateView.DrawDefaultView(statesProp);
 
-                var servicesProp = serializedObject.FindProperty("services");
-                serviceView.DrawDefault(servicesProp, stateMachine);
+                var servicesProp = stateDefinitionSerializedObject.FindProperty("services");
+                serviceView.DrawDefaultView(servicesProp);
+
+                var contextProvidersProp = stateDefinitionSerializedObject.FindProperty("contextProviders");
+                contextProviderView.DrawDefaultView(contextProvidersProp);
             }
         }
 
@@ -309,11 +407,11 @@ namespace Dk_Utils.StateMachine.Editor {
 
         private List<GameObject> FindTargets() {
             return GameObject.FindObjectsByType<StateMachineRunner>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
-                    .Where(r => r.StateMachine == stateMachine)
+                    .Where(r => r.StateDefinition == stateDefinition)
                     .Select(r => r.gameObject).ToList();
         }
 
-        private void GetRuntimeTargets(VisualElement element, ObjectField targetField) {
+        private void GetSceneObjectsWithStateDefinition(VisualElement element, ObjectField targetField) {
             if (EditorSceneManager.GetActiveScene().IsValid()) {
                 var targets = FindTargets();
                 targets.Insert(0, null);
@@ -338,17 +436,17 @@ namespace Dk_Utils.StateMachine.Editor {
         public void CheckForVariables(object obj) {
             var refs = GetBlackboardVariables(obj);
 
-            var bb = isDebugging ? runtimeStateMachine.BlackBoard : stateMachine.BlackBoard;
+            var bb = isDebugging ? stateMachine.BlackBoard : stateDefinition.BlackBoard;
 
             foreach(var variable in refs) {
                 variable.ResolveVariable(bb);
             }
 
             if (isDebugging) {
-                runtimeSerializedObject?.Update();
+                stateMachineSerializedObject?.Update();
             }
             else {
-                serializedObject.Update();
+                stateDefinitionSerializedObject.Update();
             }
         }
 

@@ -1,8 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace Dk_Utils.Stats
-{
+namespace Dk_Utils.StatSystem {
     [System.Serializable]
     public class StatData
     {
@@ -17,5 +16,8 @@ namespace Dk_Utils.Stats
 
         [SerializeReference]
         public List<StatModifier> statModifiers = new List<StatModifier>();
+
+        [SerializeReference]
+        public List<ValueProcessor> valueProcessors = new List<ValueProcessor>();
     }
 }

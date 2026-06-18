@@ -27,5 +27,9 @@ namespace Dk_Utils.Extensions {
             vector3.y = 0;
             return vector3.sqrMagnitude;
         }
+
+        public static Vector3 DirectionNormalizedTo(this Vector3 vector3, Vector3 to) {
+            return (to - vector3).normalized;
+        }
     }
 }

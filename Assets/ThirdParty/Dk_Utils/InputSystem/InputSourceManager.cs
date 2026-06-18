@@ -1,8 +1,6 @@
 using Dk_Utils.Events;
-using Dk_Utils.Quests;
 using System.Collections.Generic;
 using System.Linq;
-using UnityEditor.PackageManager.Requests;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -112,8 +110,15 @@ namespace Dk_Utils.Inputs
             }
         }
 
-        public void Disable(string mapName) {
+        public void Disable(string mapName = null) {
+            bool disableAll = string.IsNullOrWhiteSpace(mapName);
+
             foreach (var map in actionMapContainer) {
+                if (disableAll) {
+                    map.Disable();
+                    continue;
+                }
+
                 if (map.name == mapName) {
                     map.Disable();
                     break;
@@ -150,7 +155,12 @@ namespace Dk_Utils.Inputs
         }
 
 #if UNITY_EDITOR
+        [ContextMenu("Refresh")]
         public void Refresh() {
+            if(inputActions == null) {
+                return;
+            }
+
             List<InputActionMap> inputActionMaps = inputActions.actionMaps.ToList();
             List<InputActionMapContainer> old = actionMapContainer.ToList();
 
@@ -172,7 +182,7 @@ namespace Dk_Utils.Inputs
 
 
                 for (int i = 0; i < actionMap.actions.Count; i++) {
-                    BufferedInput bufferedInput = container.actions.First( (x) => x.name == actionMap.actions[i].name);
+                    BufferedInput bufferedInput = container.actions.FirstOrDefault((x) => x.name == actionMap.actions[i].name);
                     if(bufferedInput == null) {
                         bufferedInput = new BufferedInput {
                             name = actionMap.actions[i].name,

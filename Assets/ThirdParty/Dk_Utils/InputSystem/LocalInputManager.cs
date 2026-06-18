@@ -1,8 +1,6 @@
-using Dk_Utils.EditorTools;
 using Dk_Utils.Events;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -58,7 +56,10 @@ namespace Dk_Utils.Inputs {
                 ServiceType = typeof(InputReceiver),
                 Callback = (val) => {
                     if(val is string name) {
-                        return inputs.First(x => x.name == name);
+                        for(int i = 0; i < inputs.Count; i++) {
+                            if (inputs[i].name == name)
+                                return inputs[i];
+                        }
                     }
                     return null;
                 }
@@ -68,11 +69,11 @@ namespace Dk_Utils.Inputs {
         }
 
         public BufferedInput GetInput(string input) {
-            return inputs.First(x => x.name == input).bufferedInput;
-        }
-
-        public BufferedInput GetInput<T>(string input) {
-            return inputs.First(x => x.name == input)?.bufferedInput;
+            for (int i = 0; i < inputs.Count; i++) {
+                if(inputs[i].name == name)
+                    return inputs[i].bufferedInput;
+            }
+            return null;
         }
     }
 }

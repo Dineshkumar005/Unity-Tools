@@ -1,6 +1,5 @@
-using NUnit.Framework;
 using System;
-using System.Linq;
+//using System.Linq;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -28,7 +27,14 @@ namespace Dk_Utils.SceneManagement
 
         public void LoadGroup(string groupName, Action<bool> onComplete = null)
         {
-            var sceneGroup = config.sceneGroups.First(s => s.groupName.Equals(groupName));
+            SceneGroup sceneGroup = null;
+            foreach(var sg in config.sceneGroups) {
+                if (sg.groupName == groupName) {
+                    sceneGroup = sg;
+                    break;
+                }
+            }
+
             LoadGroup(sceneGroup, onComplete);
         }
 

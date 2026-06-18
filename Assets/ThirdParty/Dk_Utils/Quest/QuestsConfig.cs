@@ -5,7 +5,11 @@ namespace Dk_Utils.Quests
 {
     public class QuestsConfig
     {
-        public static string QuestChannelName = "QuestUpdateChannel";
+        public static string QuestChannelName = "Quests";
+
+        public const string startQuestTag = "StartQuest";
+        public const string endQuestTag = "EndQuest";
+        public const string questUpdateTag = "QuestUpdate";
 
         public static void PublishQuestUpdate(EventPublishParameters parameters)
         {

@@ -2,48 +2,57 @@ using System.Collections.Generic;
 using System;
 using UnityEngine;
 using Dk_Utils.Events;
+using Dk_Utils.SaveSystem;
 
 namespace Dk_Utils.Quests
 {
-    public class QuestController : MonoBehaviour
+    [Serializable]
+    public class QuestController : MonoBehaviour, ISaveable
     {
         public Action<Quest> OnQuestCompleted;
         public int activeQuestLimit = 5;
 
-        public List<Quest> initialQuests = new List<Quest>();
-
-        public List<Quest> activeQuests = new List<Quest>();
-        public List<Quest> completedQuests = new List<Quest>();
+        public Dictionary<string, Quest> activeQuests = new();
+        public Dictionary<string, Quest> completedQuests = new();
 
 
-        public string eventChannelName = "QuestUpdateChannel";
+        public string questChannelName = "Quests";
+
         private EventChannel questUpdateChannel;
         public Action<Quest> OnQuestUpdateEvent;
 
+        private EventListenerParameters questTrackParameters;
 
-        private void Start() {
-            questUpdateChannel = EventRegistry.GetOrCreateEventChannel(eventChannelName);
-            questUpdateChannel.AddListener(GetListenerParameters());
+        public string UniqueID => objectID.UniqueID;
+        private ObjectID objectID;
 
-            foreach (var quest in initialQuests) {
-                if (quest != null) {
-                    AddQuest(quest);
-                    quest.StartQuest(gameObject);
-                }
-                else {
-                    Debug.LogWarning("Initial quest is null. Skipping.");
-                }
-            }
+        private void Awake() {
+            objectID = GetComponent<ObjectID>();
         }
 
-        public EventListenerParameters GetListenerParameters() {
-            return new EventListenerParameters {
+        private void Start() {
+            GenerateQuestTrackParameters();
+
+            questUpdateChannel = EventRegistry.GetOrCreateEventChannel(questChannelName);
+            questUpdateChannel.AddListener(questTrackParameters);
+        }
+
+        public void GenerateQuestTrackParameters() {
+            questTrackParameters = new EventListenerParameters {
                 Sender = this,
                 EventType = typeof(Quest),
                 Callback = (data) => {
                     if (!data.IsEmpty()) {
                         if (data.EventData is Quest quest) {
-                            OnQuestUpdate(quest);
+
+                            if (data.HasTags(QuestsConfig.startQuestTag)) {
+                                AddQuest(quest);
+                            } else if (data.HasTags(QuestsConfig.endQuestTag)) {
+                                RemoveQuest(quest.info.QuestID);
+                            } else if (data.HasTags(QuestsConfig.questUpdateTag)) {
+                                OnQuestUpdate(quest.info.QuestID);
+                            }
+
                         }
                         else {
                             Debug.LogWarning("Received EventData is not of type Quest.");
@@ -59,33 +68,41 @@ namespace Dk_Utils.Quests
             };
         }
 
-        private void OnQuestUpdate(Quest quest) {
-            if (quest == null) return;
+        private void OnQuestUpdate(string questID) {
+            if(!activeQuests.TryGetValue(questID, out var quest)){
+                return;
+            }
+
             if (quest.IsCompleted()) {
-                if (!completedQuests.Contains(quest)) {
-                    completedQuests.Add(quest);
-                    OnQuestCompleted?.Invoke(quest);
+                OnQuestUpdateEvent?.Invoke(quest);
+
+                if (!quest.info.removeOnComplete && !completedQuests.ContainsKey(questID)) {
+                    completedQuests[questID] = quest;
                 }
-                activeQuests.Remove(quest);
+
+                OnQuestCompleted?.Invoke(quest);
+                activeQuests.Remove(questID);
+
+                return;
             }
-            else {
-                if (!activeQuests.Contains(quest)) {
-                    if (activeQuests.Count < activeQuestLimit) {
-                        activeQuests.Add(quest);
-                    }
-                    else {
-                        Debug.LogWarning("Active quest limit reached. Cannot add more quests.");
-                    }
-                }
+            else if (!activeQuests.ContainsKey(questID)) {
+                return;
             }
+
             OnQuestUpdateEvent?.Invoke(quest);
         }
 
         public void AddQuest(Quest quest) {
             if (quest == null) return;
-            if (!activeQuests.Contains(quest)) {
-                if (activeQuests.Count < activeQuestLimit) {
-                    activeQuests.Add(quest);
+
+            if (completedQuests.ContainsKey(quest.info.QuestID)) {
+                return;
+            }
+
+
+            if (!activeQuests.ContainsKey(quest.info.QuestID)) {
+                if (activeQuestLimit == -1 || activeQuests.Count < activeQuestLimit) {
+                    activeQuests[quest.info.QuestID] = quest;
                     quest.StartQuest(gameObject);
                 }
                 else {
@@ -97,21 +114,48 @@ namespace Dk_Utils.Quests
             }
         }
 
-        public void RemoveQuest(Quest quest) {
-            if (quest == null) return;
-
-            if (activeQuests.Contains(quest)) {
-                activeQuests.Remove(quest);
+        public bool RemoveQuest(string questID) {
+            if (activeQuests.Remove(questID)) {
+                return true;
             }
 
-            if (completedQuests.Contains(quest)) {
-                completedQuests.Remove(quest);
+            if (completedQuests.Remove(questID)) {
+                return true;
             }
+
+            return false;
         }
 
         private void OnDestroy() {
             if (questUpdateChannel != null) {
-                questUpdateChannel.RemoveListener(GetListenerParameters());
+                questUpdateChannel.RemoveListener(questTrackParameters);
+            }
+        }
+
+        public object CaptureState() {
+            List<Quest.QuestData> data = new List<Quest.QuestData>();
+            foreach(var quest in activeQuests) {
+                data.Add(quest.Value.Capture());
+            }
+
+            foreach (var quest in completedQuests) {
+                data.Add(quest.Value.Capture());
+            }
+
+            return data;
+        }
+
+        public void RestoreState(object state) {
+            if (state is List<Quest.QuestData> questDataList) {
+                foreach (var questData in questDataList) {
+                    if (activeQuests.TryGetValue(questData.questID, out var quest)) {
+                        quest.Load(questData);
+                    }
+
+                    if(completedQuests.TryGetValue(questData.questID, out quest)) {
+                        quest.Load(questData);
+                    }
+                }
             }
         }
     }

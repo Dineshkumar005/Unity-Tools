@@ -1,0 +1,19 @@
+{
+    "name": "Dk_Utils.AudioTools",
+    "rootNamespace": "Dk_Utils.AudioTools",
+    "references": [
+        "Dk_Utils.Events",
+        "Dk_Utils.Extensions",
+        "Dk_Utils.ObjectPooling",
+        "Dk_Utils.Tools"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

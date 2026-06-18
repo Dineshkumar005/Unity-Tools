@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
+//using System.Linq;
 using UnityEngine;
 //using UnityEngine.AddressableAssets;
 using UnityEngine.Pool;
@@ -17,7 +17,7 @@ namespace Dk_Utils.ObjectPooling
         }
 
         public Pool(PoolConfig config) {
-            this.config = config;
+            this.config = config.Clone();
         }
 
         public void UpdateConfig(PoolConfig config) {
@@ -57,7 +57,7 @@ namespace Dk_Utils.ObjectPooling
             get {
                 if(config.poolParent == null) {
                     config.poolParent = new GameObject($"{alias}").transform;
-                    config.poolParent.parent = config.isPersistent ? PersistentPoolTransform : PoolTransform;
+                    config.poolParent.parent = config.dontDestroyOnLoad ? PersistentPoolTransform : PoolTransform;
                 }
                 return config.poolParent;
             }
@@ -72,13 +72,15 @@ namespace Dk_Utils.ObjectPooling
         private bool poolCreated = false;
 
 
-        public void RegisterRequest(object request, int count) {
+        public void RegisterRequest(object request, PoolConfig config) {
             if (requestRegister.ContainsKey(request)) {
-                requestRegister[request] += count;
+                requestRegister[request] = config.initialSize;
             }
             else {
-                requestRegister.Add(request, count);
+                requestRegister.Add(request, config.initialSize);
             }
+
+            this.config.UpdateConfig(config);
             UpdatePool();
         }
 
@@ -98,11 +100,14 @@ namespace Dk_Utils.ObjectPooling
                 return false;
             }
 
-            int newPoolSize = requestRegister.Values.Sum();
+            int newPoolSize = 0;
+            foreach(var v in requestRegister.Values) {
+                newPoolSize += v;
+            }
 
             if (newPoolSize > currentPoolSize) {
                 config.initialSize = newPoolSize;
-                return FillPool(newPoolSize);
+                return FillPool(Mathf.Max(config.maxSize, newPoolSize));
             }
             return true;
         }
@@ -133,22 +138,27 @@ namespace Dk_Utils.ObjectPooling
                     }
                 }
             }
+            else if(config.create == null) {
+                Debug.LogWarning("Prefab not found to create object pool "+alias);
+                return false;
+            }
 
             for (int i = currentPoolSize; i < size; i++) {
-                var obj = instances.Pop() ?? config.create?.Invoke();
+                var obj = instances.Count > 0 ? instances.Pop() : config?.create?.Invoke();
 
                 if (obj != null) {
                     config.onCreateFunc?.Invoke(obj.gameObject);
 
                     obj.initialized?.Invoke();
                     obj.transform.SetParent(parent, false);
-                    obj.gameObject.SetActive(!config.disableOnReturn);
+                    //obj.gameObject.SetActive(!config.disableOnReturn);
                     obj.pool = this;
                     pool.Enqueue(obj);
 
                     //if (config.dontDestroyOnLoad) {
                     //    GameObject.DontDestroyOnLoad(obj.gameObject);
                     //}
+                    // re-parenting it into pool parent will prevent from destory
                 }
                 else {
                     Debug.LogError($"Failed to create object for alias: {alias}. The create function returned null.");
@@ -159,18 +169,23 @@ namespace Dk_Utils.ObjectPooling
             return true;
         }
 
-        public GameObject GetPooledObject(bool active) {
+        public GameObject GetPooledObject(Vector3 position, Quaternion rotation, bool active) {
             if (!poolCreated) {
                 CreatePool();
             }
 
             if (pool.Count > 0) {
                 var obj = pool.Dequeue();
+
+                obj.transform.position = position;
+                obj.transform.rotation = rotation;
                 obj.gameObject.SetActive(active);
+                
                 usedObjects.Add(obj);
                 obj.Use();
                 obj.transform.SetParent(null);
                 obj.pool = this;
+                obj.reset?.Invoke();
                 return obj.gameObject;
             }
 
@@ -203,13 +218,14 @@ namespace Dk_Utils.ObjectPooling
                 Debug.LogWarning($"Max pool size reached for alias: {alias}. Cannot create new objects.");
             }
 
-            Debug.LogWarning($"No available objects in the pool for alias: {alias}");
+            //Debug.LogWarning($"No available objects in the pool for alias: {alias}");
             return null;
         }
 
         public bool ResetObjectPool() {
             if (usedObjects.Count > 0) {
-                foreach (var obj in usedObjects.ToArray()) {
+
+                foreach (var obj in usedObjects) {
                     if (obj != null) {
                         obj.Release();
                     }
@@ -234,7 +250,7 @@ namespace Dk_Utils.ObjectPooling
                 if (config.reparentOnReturn) {
                     pooledObject.transform.SetParent(parent, false);
                 }
-                pooledObject.gameObject.SetActive(!config.disableOnReturn);
+                //pooledObject.gameObject.SetActive(!config.disableOnReturn);
             }
             else {
                 Debug.LogWarning($"Object {obj.name} is not in use or does not belong to this pool.");
@@ -247,12 +263,7 @@ namespace Dk_Utils.ObjectPooling
                 return;
             }
 
-            if (pooledObject.isBeingUsed) {
-                usedObjects.Add(pooledObject);
-            }
-            else {
-                pool.Enqueue(pooledObject);
-            }
+            pool.Enqueue(pooledObject);
         }
 
         public void AddToPool(PooledObject pooledObject) {
@@ -272,11 +283,35 @@ namespace Dk_Utils.ObjectPooling
                     pooledObject.transform.localRotation = Quaternion.identity;
                     pooledObject.transform.localScale = Vector3.one;
                 }
+
                 if (config.reparentOnReturn) {
                     pooledObject.transform.SetParent(parent, false);
                 }
-                pooledObject.gameObject.SetActive(!config.disableOnReturn);
+                //pooledObject.gameObject.SetActive(!config.disableOnReturn);
             }
+        }
+
+        public void Dispose() {
+            if (!poolCreated) {
+                return;
+            }
+
+            foreach (var obj in usedObjects) {
+                obj?.Release();
+            }
+
+            while(pool.Count > 0) {
+                GameObject.DestroyImmediate(pool.Dequeue());
+            }
+
+            if (config.dontDestroyOnLoad) {
+                GameObject.DestroyImmediate(PersistentPoolTransform);
+            }
+            else {
+                GameObject.Destroy(PoolTransform);
+            }
+
+            requestRegister.Clear();
         }
     }
 }

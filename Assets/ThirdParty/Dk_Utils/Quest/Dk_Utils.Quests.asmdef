@@ -1,0 +1,21 @@
+{
+    "name": "Dk_Utils.Quests",
+    "rootNamespace": "Dk_Utils.Quests",
+    "references": [
+        "Dk_Utils.Events",
+        "Dk_Utils.Attributes",
+        "Dk_Utils.StatSystem",
+        "Dk_Utils.SaveSystem",
+        "Dk_Utils.Tools",
+        "Dk_Utils"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

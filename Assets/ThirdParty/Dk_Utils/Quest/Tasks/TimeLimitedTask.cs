@@ -1,36 +1,64 @@
-using Dk_Utils.Tools;
-using System;
+using Dk_Utils.Tools.Scheduling;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Dk_Utils.Quests {
     [System.Serializable]
     public class TimeLimitedTask : Task {
+
+        [System.Serializable]
+        public class TimeLimitedTaskData : TaskData {
+            public float remainingDuration;
+
+            public TimeLimitedTaskData(TimeLimitedTask timeLimitedTask) : base(timeLimitedTask) {
+                remainingDuration = timeLimitedTask.wait.remainingDuartion;
+            }
+        }
+
         [Min(0)]
-        public float Duration;
-        public bool pauseOnTimeScaleZero = false;
+        public float duration;
+        public bool successOnCompletion;
 
-        protected bool isFailed = false;
-        private Timing.CoroutineHandle coroutine;
+        protected bool exceededTimeLimit = false;
 
-        public override void Track(QuestTrackInfo questTrackInfo) {
+        private Chronos.WaitForSeconds wait = new Chronos.WaitForSeconds(0);
+        private ChronosLeyLink coroutine;
+
+        public override void Start(QuestTrackInfo questTrackInfo) {
             trackInfo = questTrackInfo;
-
+            
             if (!IsValid()) {
                 Fail();
                 return;
             }
+            wait.With(duration);
+            Track(trackInfo);
+        }
 
-            coroutine = Timing.StartWaitForSeconds(Duration, OnRoutineComplete, pauseOnTimeScaleZero);
-            Status = Status.Success;
+        public override void Track(QuestTrackInfo questTrackInfo) {
+            trackInfo = questTrackInfo;
+
+            coroutine = Chronos.Start(TrackRoutine());
+            Status = successOnCompletion ? Status.Waiting : Status.Success;
 
             UpdateProgress();
             return;
         }
 
-        private void OnRoutineComplete() {
-            isFailed = true;
+        private IEnumerator<ChronosPulse> TrackRoutine() {
+            yield return wait;
+
+            exceededTimeLimit = true;
             coroutine = null;
-            Fail();
+
+            if (successOnCompletion) {
+                UpdateProgress();
+                Success();
+            }
+            else {
+                UpdateProgress();
+                Fail();
+            }
         }
 
         public override void Untrack() {
@@ -39,22 +67,61 @@ namespace Dk_Utils.Quests {
 
         private void StopCoroutine() {
             if (coroutine != null) {
-                Timing.StopManaged(coroutine);
+                Chronos.StopManaged(coroutine);
             }
             coroutine = null;
         }
 
         protected override void UpdateProgress() {
-            Progress = isFailed ? 0 : 100f;
+            Progress = IsCompleted() ? 100 : 0;
         }
 
         public override bool IsCompleted() {
-            return isFailed;
+            if (successOnCompletion) {
+                return exceededTimeLimit;
+            }
+
+            return !exceededTimeLimit;
         }
 
         public override void Reset() {
             StopCoroutine();
-            isFailed = false;
+            exceededTimeLimit = false;
+        }
+
+        public override Task Clone() {
+            return new TimeLimitedTask() {
+                id = id,
+                name = name,
+                description = description,
+                icon = icon,
+                unTrackOnCompletion = unTrackOnCompletion,
+
+                duration = duration,
+                successOnCompletion = successOnCompletion
+            };
+        }
+
+
+        public override TaskData Capture() {
+            return new TimeLimitedTaskData(this);
+        }
+
+        public override void Load(TaskData taskData, bool track = true) {
+            if (id != taskData.id) {
+                return;
+            }
+
+            Status = taskData.status;
+            SetProgressWithOutNotify(taskData.progress);
+
+            if(taskData is TimeLimitedTaskData data) {
+                wait.With(duration - data.remainingDuration);
+            }
+
+            if (track && (Status == Status.Waiting || !unTrackOnCompletion)) {
+                Track(trackInfo);
+            }
         }
     }
 }

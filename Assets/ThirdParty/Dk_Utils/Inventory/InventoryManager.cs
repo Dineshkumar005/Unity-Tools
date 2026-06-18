@@ -1,28 +1,31 @@
+using Dk_Utils.SaveSystem;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
 namespace Dk_Utils.Inventory
 {
-    public class InventoryManager : MonoBehaviour, IMasterItemManager
+    public class InventoryManager : MonoBehaviour, IMasterItemManager, ISaveable
     {
         [SerializeField] private Inventory inventory;
         public Inventory Inventory => inventory;
-        
-        private Dictionary<IItemManager, GameObject> itemManagers = new Dictionary<IItemManager, GameObject>();
 
-        private float lastUpdateTime = 0f;
-        private const float updateInterval = 0.1f;
 
-        private void Start() {
+        private ObjectID objectID;
+        public string UniqueID => objectID.UniqueID;
+
+        private void Awake() {
+            objectID = GetComponent<ObjectID>();
+
             if (inventory == null) {
                 return;
             }
-            inventory.Initialize();
+            inventory = inventory.Clone();
         }
 
         public bool AddItem(Item item) {
             if (inventory == null) {
-                Debug.LogError("Inventory is not set in the InventoryManager.");
+                Debug.LogError("Inventory is not set.");
                 return false;
             }
             return inventory.AddItem(item);
@@ -30,15 +33,23 @@ namespace Dk_Utils.Inventory
 
         public List<Item> AddItems(List<Item> newItems) {
             if (inventory == null) {
-                Debug.LogError("Inventory is not set in the InventoryManager.");
+                Debug.LogError("Inventory is not set.");
                 return null;
             }
             return inventory.AddItems(newItems);
         }
 
+        public GameObject DropItem(string itemName, int amount) {
+            if (inventory == null) {
+                Debug.LogError("Inventory is not set.");
+                return null;
+            }
+            return inventory.DropItem(itemName, amount);
+        }
+
         public GameObject DropItem(Item item) {
             if (inventory == null) {
-                Debug.LogError("Inventory is not set in the InventoryManager.");
+                Debug.LogError("Inventory is not set.");
                 return null;
             }
             return inventory.DropItem(item);
@@ -46,7 +57,7 @@ namespace Dk_Utils.Inventory
 
         public void DropItems(List<Item> items) {
             if (inventory == null) {
-                Debug.LogError("Inventory is not set in the InventoryManager.");
+                Debug.LogError("Inventory is not set.");
                 return;
             }
             inventory.DropItems(items);
@@ -54,7 +65,7 @@ namespace Dk_Utils.Inventory
 
         public List<string> GetAllItemNames() {
             if (inventory == null) {
-                Debug.LogError("Inventory is not set in the InventoryManager.");
+                Debug.LogError("Inventory is not set.");
                 return null;
             }
             return inventory.GetAllItemNames();
@@ -62,7 +73,7 @@ namespace Dk_Utils.Inventory
 
         public Item GetItem(string itemName, int amount = 1) {
             if (inventory == null) {
-                Debug.LogError("Inventory is not set in the InventoryManager.");
+                Debug.LogError("Inventory is not set.");
                 return null;
             }
             return inventory.GetItem(itemName, amount);
@@ -70,7 +81,7 @@ namespace Dk_Utils.Inventory
 
         public List<Item> GetItems(string itemName, int amount = 1) {
             if (inventory == null) {
-                Debug.LogError("Inventory is not set in the InventoryManager.");
+                Debug.LogError("Inventory is not set.");
                 return null;
             }
             return inventory.GetItems(itemName, amount);
@@ -78,7 +89,7 @@ namespace Dk_Utils.Inventory
 
         public bool HasItem(string itemName, int amount = 1) {
             if (inventory == null) {
-                Debug.LogError("Inventory is not set in the InventoryManager.");
+                Debug.LogError("Inventory is not set.");
                 return false;
             }
             return inventory.HasItem(itemName, amount);
@@ -86,7 +97,7 @@ namespace Dk_Utils.Inventory
 
         public void Initialize() {
             if (inventory == null) {
-                Debug.LogError("Inventory is not set in the InventoryManager.");
+                Debug.LogError("Inventory is not set.");
                 return;
             }
             inventory.Initialize();
@@ -101,71 +112,53 @@ namespace Dk_Utils.Inventory
             inventory.Initialize();
         }
 
-        private void OnTriggerEnter(Collider other) {
-            if(other.TryGetComponent(out IItemManager itemManager)) {
-                itemManagers[itemManager] = other.gameObject;
-                TrySetAsActiveSource(itemManager);
-            }
+        public virtual void UpdateData() {
+            inventory.UpdateData();
         }
 
-        public void TrySetAsActiveSource(IItemManager itemManager) {
-            if(itemManager == null) {
-                Debug.LogError("ItemManager is null.");
-                return;
-            }
-
+        public void PickUpItem(IItemManager source, string itemName, int amount = 1) {
             if (inventory == null) {
-                Debug.LogError("Inventory is not set in the InventoryManager.");
+                Debug.LogError("Inventory is not set.");
+                return;
+            }
+            inventory.PickUpItem(source, itemName, amount);
+        }
+
+        public void PickUpItems(IItemManager source, List<Item> items) {
+            if (inventory == null) {
+                Debug.LogError("Inventory is not set.");
                 return;
             }
 
-            if (inventory.activeSource == null || inventory.activeSource != itemManager) {
-                inventory.activeSource = itemManager;
-            }
-
-            float currentActiveDistance = Vector3.Distance(itemManagers[inventory.activeSource].transform.position, transform.position);
-            float newItemManagerDistance = Vector3.Distance(itemManagers[itemManager].transform.position, transform.position);
-
-            if (newItemManagerDistance < currentActiveDistance) {
-                inventory.activeSource = itemManager;
-            }
+            inventory.PickUpItems(source, items);
         }
 
-        public void RemoveItemManager(IItemManager itemManager) {
-            if (itemManagers.ContainsKey(itemManager)) {
-                itemManagers.Remove(itemManager);
+        public Item GetItemById(int id, int amount = 1) {
+            if (inventory == null) {
+                Debug.LogError("Inventory is not set.");
+                return null;
             }
-            if (inventory.activeSource == itemManager) {
-                inventory.activeSource = null;
-
-                if( itemManagers.Count == 0) {
-                    inventory.activeSource = null;
-                    return;
-                }
-
-                float closestDistance = float.MaxValue;
-                IItemManager closestItemManager = null;
-
-                foreach (var kvp in itemManagers) {
-                    float distance = Vector3.Distance(kvp.Value.transform.position, transform.position);
-                    if (distance < closestDistance) {
-                        closestDistance = distance;
-                        closestItemManager = kvp.Key;
-                    }
-                }
-
-                if (closestItemManager != null) {
-                    inventory.activeSource = closestItemManager;
-                }
-            }
+            return inventory.GetItemById(id, amount);
         }
 
-        private void OnTriggerStay(Collider other) {
-            if (Time.time - lastUpdateTime > updateInterval) {
-                lastUpdateTime = Time.time;
-                if (other.TryGetComponent(out IItemManager itemManager)) {
-                    TrySetAsActiveSource(itemManager);
-                }
+        public ItemSlotGroup GetItemSlotGroup(string slotGroupName) {
+            if (inventory == null) {
+                Debug.LogError("Inventory is not set.");
+                return null;
+            }
+
+            return inventory.GetItemSlotGroup(slotGroupName);
+        }
+
+        public object CaptureState() {
+            inventory.UpdateData();
+            return inventory;
+        }
+
+        public void RestoreState(object state) {
+            if(state is Inventory inventory) {
+                this.inventory = inventory;
+                inventory.Initialize();
             }
         }
     }

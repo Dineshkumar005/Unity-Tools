@@ -4,6 +4,7 @@ namespace Dk_Utils.StateMachine {
     [System.Serializable]
 #endif
     public class InstantTransition : StateTransition {
+
         public override void StartTransition() {
             OnStatesReadyToSwitch += OnReadyToSwitch;
             base.StartTransition();
@@ -25,7 +26,7 @@ namespace Dk_Utils.StateMachine {
         protected void OnReadyToSwitch() {
             OnStatesReadyToSwitch -= OnReadyToSwitch;
 
-            TransitionManager.SwitchStates();
+            SwitchStates();
             Complete();
         }
     }

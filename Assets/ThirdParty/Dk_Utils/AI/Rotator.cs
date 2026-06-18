@@ -10,7 +10,7 @@ namespace Dk_Utils.AI {
             public float angleThreshold = 5f;
             public float sensitivity = 2.7f;
             public RotateMode rotateMode = RotateMode.Camera;
-            public float smoothTimeMultiplier = 1f;
+            public float rotationSmoothTime = 0.12f;
 
             [Header("Look Settings")]
             public float minPitch = -60;
@@ -29,12 +29,12 @@ namespace Dk_Utils.AI {
         public float angleThreshold = 5f;
         public float sensitivity = 2.7f;
         public RotateMode rotateMode = RotateMode.Camera;
-        public float smoothTimeMultiplier = 1f;
+        private float rotationSmoothTime = 0.12f;
 
         [Header("Look Settings")]
         public float minPitch = -60;
         public float maxPitch = 60;
-        public Transform pitchTarget;
+        public Transform cameraTarget;
         public bool lockPitch = false;
 
         private float yaw;
@@ -46,7 +46,6 @@ namespace Dk_Utils.AI {
 
         public bool isDone { get; private set; } = true;
 
-        private float rotationSmoothTime => .12f * smoothTimeMultiplier;
         private float rotationVel = 0f;
 
         private float timeElapsed = 0f;
@@ -58,7 +57,7 @@ namespace Dk_Utils.AI {
 
         public void SetTransform(Transform transform) {
             this.transform = transform;
-            pitchTarget = transform.Find("CameraTarget");
+            cameraTarget = transform.Find("CameraTarget");
         }
 
         public Rotator(Transform transform, Camera camera, float sensitivity = 2.5f) {
@@ -71,7 +70,7 @@ namespace Dk_Utils.AI {
             angleThreshold = config.angleThreshold;
             sensitivity = config.sensitivity;
             rotateMode = config.rotateMode;
-            smoothTimeMultiplier = config.smoothTimeMultiplier;
+            rotationSmoothTime = config.rotationSmoothTime;
 
             minPitch = config.minPitch;
             maxPitch = config.maxPitch;
@@ -81,7 +80,7 @@ namespace Dk_Utils.AI {
         public void LootAtTarget(Vector3 target, float maxDuration = float.MaxValue, float smoothTimeMultiplier = 1f) {
             this.targetDir = (target - transform.position).normalized;
             this.maxDuration = maxDuration;
-            this.smoothTimeMultiplier = smoothTimeMultiplier;
+            this.rotationSmoothTime = smoothTimeMultiplier;
 
             timeElapsed = 0;
             isDone = false;
@@ -91,7 +90,7 @@ namespace Dk_Utils.AI {
         public void LootAtDirection(Vector3 targetDirection, float maxDuration, float smoothTimeMultiplier = 1f) {
             this.targetDir = targetDirection;
             this.maxDuration = maxDuration;
-            this.smoothTimeMultiplier = smoothTimeMultiplier;
+            this.rotationSmoothTime = smoothTimeMultiplier;
 
             timeElapsed = 0;
             isDone = false;
@@ -118,8 +117,8 @@ namespace Dk_Utils.AI {
             yaw = Mathf.Clamp(yaw, -360, 360);
 
             if (!lockPitch) {
-                float deltaPitch = -input.y * sensitivity;
-                pitch += deltaPitch;
+                float deltaPitch = input.y * sensitivity;
+                pitch -= deltaPitch;
                 pitch = Mathf.Clamp(pitch, minPitch, maxPitch);
             }
             else {
@@ -135,12 +134,12 @@ namespace Dk_Utils.AI {
             //    rotationSmoothTime
             //);
 
-            if(pitchTarget == null) {
+            if(cameraTarget == null) {
                 transform.rotation = Quaternion.Euler(pitch, yaw, 0f);
             }
             else {
-                transform.rotation = Quaternion.Euler(0, yaw, 0);
-                pitchTarget.rotation = Quaternion.Euler(pitch, 0, 0);
+                cameraTarget.rotation = Quaternion.Euler(pitch, yaw, 0);
+                //transform.rotation = Quaternion.Euler(0, yaw, 0);
             }
 
         }
@@ -154,12 +153,13 @@ namespace Dk_Utils.AI {
 
 
         public void UpdateOnMove(Vector2 input) {
-            if (input.magnitude < 0.1f) {
+            var normalizedInput = input.normalized;
+            if (normalizedInput.magnitude < 0.1f) {
                 return;
             }
 
-            float targetY = Mathf.Atan2(input.x, input.y) * Mathf.Rad2Deg;
-            float smoothTime = rotationSmoothTime / Mathf.Max(sensitivity, 0.01f);
+            float targetY = Mathf.Atan2(normalizedInput.x, normalizedInput.y) * Mathf.Rad2Deg;
+            float smoothTime = rotationSmoothTime / Mathf.Max(sensitivity, 0.001f);
 
             switch (rotateMode) {
                 case RotateMode.Local:
@@ -170,7 +170,7 @@ namespace Dk_Utils.AI {
                     break;
             }
 
-            float angle = Mathf.SmoothDampAngle(transform.eulerAngles.y, targetY, ref rotationVel, smoothTime);
+            float angle = Mathf.SmoothDampAngle(transform.eulerAngles.y, targetY, ref rotationVel, rotationSmoothTime);
             transform.rotation = Quaternion.Euler(0, angle, 0);
         }
 

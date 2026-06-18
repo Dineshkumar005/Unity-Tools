@@ -1,6 +1,5 @@
-using UnityEngine;
+using System;
 using System.Collections.Generic;
-using UnityEditorInternal.VersionControl;
 
 namespace Dk_Utils.Inventory
 {
@@ -13,14 +12,17 @@ namespace Dk_Utils.Inventory
         List<Item> AddItems(List<Item> newItems);
 
 
-        Item GetItem(string itemName, int amount = 1);
+        Item GetItemById(int id, int amount = 1);
 
+        Item GetItem(string itemName, int amount = 1);
         List<Item> GetItems(string itemName, int amount = 1);
 
 
         bool HasItem(string itemName, int amount = 1);
 
-
         List<string> GetAllItemNames();
+
+
+        void UpdateData();
     }
 }

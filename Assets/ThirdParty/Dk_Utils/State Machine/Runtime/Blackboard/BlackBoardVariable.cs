@@ -1,17 +1,14 @@
-using Dk_Utils.Events;
-using Dk_Utils.Stats;
 using System;
 using UnityEngine;
+using UnityEngine.Scripting.APIUpdating;
 
+namespace Dk_Utils.StateMachine {
 
-namespace Dk_Utils.StateMachine
-{
-
-    [System.Serializable]
-    public class BlackBoardVariable<T> : IVariable
-    {
-
+    [MovedFrom("Dk_Utils")]
+    [Serializable]
+    public class BlackBoardVariable<T> : IVariable {
         public string name;
+
         [SerializeField] internal T value;
 
         public T Value {
@@ -28,13 +25,18 @@ namespace Dk_Utils.StateMachine
         internal VariableAccess access = VariableAccess.Exposed;
 
         public VariableAccess Visibility => access;
-
         public int ID { get; private set; }
         public string Name => name;
 
-        public BlackBoardVariable(string name, T initialValue , VariableAccess access = VariableAccess.Exposed) {
+        [SerializeField, HideInInspector]
+        private readonly bool isValueType;
+
+        private bool isInitialized = false;
+
+        // --- Constructors ---
+        public BlackBoardVariable(string name, T initialValue, VariableAccess access = VariableAccess.Exposed) {
             this.name = name;
-            Value = initialValue;
+            value = initialValue;
             ID = this.name.GetHashCode();
             this.access = access;
             isValueType = typeof(T).IsValueType;
@@ -42,39 +44,68 @@ namespace Dk_Utils.StateMachine
 
         public BlackBoardVariable(string name, VariableAccess access = VariableAccess.Exposed) {
             this.name = name;
-            Value = default(T);
+            value = default!;
             ID = this.name.GetHashCode();
             this.access = access;
             isValueType = typeof(T).IsValueType;
         }
 
         public BlackBoardVariable(T initialValue) {
-            Value = initialValue;
+            value = initialValue;
             isValueType = typeof(T).IsValueType;
         }
 
-        public BlackBoardVariable() {
+        public BlackBoardVariable() => isValueType = typeof(T).IsValueType;
+
+        // --- Get / Set ---
+
+        // Generic, type-safe getter without GC
+        public T1 GetValue<T1>() {
+            if (value is T1 typedValue) return typedValue;
+            if (value == null && !typeof(T1).IsValueType) return default!;
+
+#if UNITY_EDITOR
+            Debug.LogWarning($"Property '{name}' type mismatch. Returning default {typeof(T1).Name}.");
+#endif
+            return default!;
+        }
+
+        // Zero-GC SetValue with T
+        public void SetValue(T newValue) {
+            value = newValue;
+            onValueChanged?.Invoke(this);
+        }
+
+        public void SetValue(object newValue) {
+            if (newValue is T typedValue) {
+                value = typedValue;        
+                onValueChanged?.Invoke(this);
+            }
+            else if (newValue == null && !isValueType) {
+                value = default!;           // direct write
+                onValueChanged?.Invoke(this);
+            }
+#if UNITY_EDITOR
+            else {
+                Debug.LogWarning($"Cannot set property '{name}' to value of type {newValue?.GetType().Name ?? "null"}. Expected {typeof(T).Name}.");
+            }
+#endif
+        }
+
+
+        public void SetValueWithoutNotify(T newValue) => value = newValue;
+
+        public void SetValueWithoutNotify(object newValue) {
+            if (newValue is T typedValue)
+                value = typedValue;
+            else if (newValue == null && !isValueType)
+                value = default!;
         }
 
         public int GetId() => ID;
-        public object GetObjectValue() => Value;
+        public object GetObjectValue() => value;
         public Type VariableType => typeof(T);
 
-        private bool isInitialized = false;
-
-        [SerializeField, HideInInspector]
-        private readonly bool isValueType;
-
-
-        public T1 GetValue<T1>() {
-            if (Value is T1 typedValue) {
-                return typedValue;
-            }
-            else {
-                Debug.LogWarning($"Property '{name}' is not of type {typeof(T1).Name}. Returning default value.");
-                return default;
-            }
-        }
         public void Initialize() {
             if (!isInitialized) {
                 ID = name.GetHashCode();
@@ -82,22 +113,11 @@ namespace Dk_Utils.StateMachine
             }
         }
 
-        public void SetValue(object newValue) {
-            if (newValue is T typedValue) {
-                Value = typedValue;
-            } else if(newValue == null && !isValueType) {
-                Value = default;
-            } else {
-                Debug.LogWarning($"Cannot set property '{name}' to value of type {newValue.GetType().Name}. Expected type: {typeof(T).Name}.");
-            }
-        }
-
         public static implicit operator T(BlackBoardVariable<T> reference) {
-            return reference.Value;
+            if (reference == null) return default!;
+            return reference.value;
         }
 
-        public object Clone() {
-            return new BlackBoardVariable<T>(name, value, access);
-        }
+        public object Clone() => new BlackBoardVariable<T>(name, value, access);
     }
 }

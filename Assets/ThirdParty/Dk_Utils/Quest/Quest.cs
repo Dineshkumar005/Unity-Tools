@@ -1,34 +1,69 @@
-using UnityEngine;
+using Dk_Utils.Attributes;
 using Dk_Utils.Events;
-using System.Collections.Generic;
+using Newtonsoft.Json;
 using System;
-using Dk_Utils.EditorTools;
-using Dk_Utils.EditorTool;
+using System.Collections.Generic;
+using UnityEngine;
+
 
 namespace Dk_Utils.Quests {
 
     [Serializable]
     public class Quest {
+
+        [Serializable]
+        public class QuestData {
+            public string questID;
+            public Status status;
+            public float progress;
+
+            public List<Task.TaskData> taskDataList = new();
+
+            public QuestData() { }
+
+            public QuestData(Quest quest) {
+                questID = quest.info.QuestID;
+                status = quest.Status;
+                progress = quest.Progress;
+
+                foreach (var task in quest.info.Tasks) {
+                    taskDataList.Add(task.Capture());
+                }
+            }
+        }
+
         [SerializeField] private bool useReference = false;
 
-        [ShowIf(nameof(useReference))]
+        [ShowIf(nameof(useReference)), JsonIgnore]
         [SerializeField] private QuestSO questSO;
 
         [ShowIf(nameof(useReference), false)]
         [field: SerializeField] private QuestInfo questInfo;      
 
         public QuestInfo info {
-            get => useReference ? questSO.info : questInfo;
+            get {
+                if (useReference) {
+                    questInfo = questSO.info;
+                }
+                return questInfo;
+            }
         }
 
         public Status Status { get; protected set; } = Status.NotStarted;
-
         public virtual float Progress { get; set; }
 
-        public Action<Status> OnComplete;
 
-
+        public event Action<Status> OnComplete;
         private bool isInitialized = false;
+
+
+        public Quest() {}
+
+        public Quest(QuestInfo info) {
+            questInfo = info;
+            InitializeQuest();
+        }
+
 
         public void UpdateStatus() {
             Status = Status.Success;
@@ -62,25 +97,44 @@ namespace Dk_Utils.Quests {
         }
 
         public bool IsCompleted() {
-
             return Status == Status.Success || Status == Status.Failed;
         }
 
         private EventChannel questUpdateChannel;
-        private EventPublishParameters eventPublishParameters;
+        private EventPublishParameters questUpdateParameters;
+        private readonly static HashSet<string> questUpdateTags = new HashSet<string>() { QuestsConfig.questUpdateTag };
 
         private QuestTrackInfo trackInfo;
 
         private void GeneratePublishParameters() {
-            eventPublishParameters = new EventPublishParameters {
+            questUpdateParameters = new EventPublishParameters {
                 Sender = this,
                 EventName = info.QuestID,
                 EventData = this,
-                EventType = typeof(Quest)
+                EventType = typeof(Quest),
+                Tags = questUpdateTags
             };
         }
 
         public virtual void StartQuest(GameObject target = null) {
+            if (IsCompleted()) return; // Cannot start a completed quest
+
+            if (!isInitialized) {
+                InitializeQuest();
+            }
+
+            trackInfo = new QuestTrackInfo {
+                questID = info.QuestID,
+                target = target,
+            };
+
+            Status = Status.Waiting;
+
+            StartTasks();
+            PublishQuestUpdate();
+        }
+
+        public virtual void Tack(GameObject target = null) {
             if (IsCompleted()) return; // Cannot start a completed quest
 
             if (!isInitialized) {
@@ -127,6 +181,15 @@ namespace Dk_Utils.Quests {
             }
         }
 
+        protected virtual void StartTasks() {
+            foreach (var task in info.Tasks) {
+                task.onQuestProgressChanged += OnTaskUpdate;
+                task.onComplete += OnTaskComplete;
+
+                task.Start(trackInfo);
+            }
+        }
+
         protected virtual void TrackTasks() {
             foreach (var task in info.Tasks) {
                 task.onQuestProgressChanged += OnTaskUpdate;
@@ -137,6 +200,12 @@ namespace Dk_Utils.Quests {
         }
 
         protected virtual void UntrackTasks(bool reset = false) {
+            if (!questInfo.removeOnComplete) {
+                if (!questInfo.unTrackOnComplete) {
+                    return;
+                }
+            }
+
             foreach (var task in info.Tasks) {
                 task.onQuestProgressChanged -= OnTaskUpdate;
                 task.onComplete -= OnTaskComplete;
@@ -172,6 +241,10 @@ namespace Dk_Utils.Quests {
                 return;
             }
 
+            // clone
+            questInfo = questSO ? questSO.info.Clone() : questInfo.Clone();
+
+
             GeneratePublishParameters();
             questUpdateChannel = EventRegistry.GetOrCreateEventChannel(QuestsConfig.QuestChannelName);
 
@@ -184,13 +257,47 @@ namespace Dk_Utils.Quests {
         }
 
         protected virtual void PublishQuestUpdate() {
-            questUpdateChannel?.Publish(eventPublishParameters);
+            questUpdateChannel.Publish(questUpdateParameters);
         }
 
         public virtual bool CheckPrerequisites(Quest prerequisite) {
             // Implement logic to check if this quest can be started based on prerequisites
             // For example, check if prerequisite is completed or not
             return prerequisite.Status == Status.Success;
+        }
+
+        public virtual Quest Clone() {
+            Quest clone = new Quest();
+            clone.questInfo = questInfo.Clone();
+            clone.InitializeQuest();
+
+            return clone;
+        }
+
+        // quest Data
+        //....
+
+        
+        public virtual QuestData Capture() {
+            return new QuestData(this);
+        }
+
+        public virtual void Load(QuestData data) {
+            if(data.questID != info.QuestID) {
+                return;
+            }
+
+            Status = data.status;
+            Progress = data.progress;
+
+            bool track = !info.removeOnComplete && !info.unTrackOnComplete;
+            foreach (var task in info.Tasks) {
+                foreach (var taskData in data.taskDataList) {
+                    if (task.id == taskData.id) {
+                        task.Load(taskData, track);
+                    }
+                }
+            }
         }
     }
 }

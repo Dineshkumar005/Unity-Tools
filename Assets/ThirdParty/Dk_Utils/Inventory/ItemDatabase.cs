@@ -1,22 +1,91 @@
-using Dk_Utils.ObjectPooling;
-using System;
+using Unity.Scripting.LifecycleManagement;
 using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using UnityEngine;
+using Dk_Utils.ObjectPooling;
+
+
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
 
 namespace Dk_Utils.Inventory
 {
     [CreateAssetMenu(fileName = "Item Database", menuName = "Inventory/Item Database")]
-    public class ItemDatabase : ScriptableObject
+    public partial class ItemDatabase : ScriptableObject
     {
         [System.Serializable]
         public class RegistryItem
         {
+            [SerializeField] internal int id = 0;
+#if UNITY_EDITOR
+            [SerializeField] internal string itemTypeName;
+#endif
             public Item item;
 
-            [HideInInspector]
-            public List<Item> instances = new List<Item>();
+            private Stack<Item> freeInstances;
+            private HashSet<Item> usedInstances;
+
+
+            public void Initialize(PoolConfig poolConfig) {
+                item.ID = id;
+
+                freeInstances = new();
+                usedInstances = new();
+
+                CreatePool(item.prefab, poolConfig);
+                CreatePool(item.dropPrefab, poolConfig);
+            }
+
+            private void CreatePool(GameObject obj, PoolConfig config) {
+                if (obj == null) {
+                    return;
+                }
+
+                var pooledObj = obj.GetComponent<PooledObject>();
+                if (pooledObj == null) {
+                    return;
+                }
+
+                config.poolName = $"{item.name}_{obj.name}";
+                config.prefab = pooledObj;
+                ObjectPool.CreateObjectPool(item, config);
+            }
+
+            public Item GetInstance() {
+                if (freeInstances.Count > 0) {
+                    var instance = freeInstances.Pop();
+                    usedInstances.Add(instance);
+                    instance.Reset();
+                    return instance;
+                }
+
+                var newItem = item.Clone();
+                usedInstances.Add(newItem);
+                return newItem;
+            }
+
+            internal void ClearInstances() {
+                /*
+                // no need to destroy
+                for(int i = instances.Count -1; i>=0; i--) {
+                    if (instances[i] != null) {
+                        DestroyImmediate(instances[i], true);
+                    }
+                }
+                */
+                freeInstances?.Clear();
+                usedInstances?.Clear();
+            }
+
+            public void Return(Item item) {
+                if (usedInstances.Remove(item)) {
+                    freeInstances.Push(item);
+                }
+            }
+
+            public ItemData GetDefaultData() {
+                return item.GenerateData();
+            }
         }
 
 
@@ -24,59 +93,59 @@ namespace Dk_Utils.Inventory
         private static ItemDatabase instance {
             get {
                 if (_instance == null) {
-                    _instance = Resources.Load<ItemDatabase>("Item Database/Item Database");
-                    if (_instance == null) {
-                        Debug.LogError("ItemRegistry not found. Please create an Item Database asset at Resources/Item Database.");
-                    }
+                    Initialize();
                 }
                 return _instance;
             }
         }
 
+        [OnCodeInitializing]
+        private static void Initialize() {
+            _instance = Instantiate(Resources.Load<ItemDatabase>("Item Database/Item Database"));
+            if (_instance == null) {
+                Debug.LogError("ItemRegistry not found. Please create an Item Database asset at Resources/Item Database.");
+            }
+
+            _instance.BuildDictionary();
+        }
+
 
         [SerializeField]
-        public List<RegistryItem> items = new List<RegistryItem>();
-        public Dictionary<string, RegistryItem> itemDictionary = new Dictionary<string, RegistryItem>();
+        internal List<RegistryItem> items = new List<RegistryItem>();
+        internal Dictionary<int, RegistryItem> itemDictionary;
+        internal Dictionary<string, int> nameToIdMap;
 
         public List<ItemCategory> itemCategories = new List<ItemCategory>();
         public List<ItemGroup> itemGroups = new List<ItemGroup>();
 
+        public PoolConfig poolConfig = new PoolConfig {
+            autoExpand = true,
+            //isPersistent = true,
+            dontDestroyOnLoad = true,
+            initialSize = 5,
+            resetTransformOnReturn = true,
+        };
 
         public static Item GetItemByName(string itemName) {
-            if (instance.itemDictionary.TryGetValue(itemName, out RegistryItem item)) {
+            if(GetItemIdByName(itemName, out var id) && instance.itemDictionary.TryGetValue(id, out RegistryItem item)) {
+                return item.GetInstance();
+            }
+            return null;
+        }
 
-                if (item.item.useUniqueInstance) {
-                    foreach (var instanceItem in item.instances) {
-                        if (instanceItem != null && instanceItem.active) {
-                            instanceItem.active = true;
-                            return instanceItem;
-                        }
-                    }
-                }
-
-                if(item.instances.Count <= 0) {
-                    Item newItem = Instantiate(item.item);
-                    item.instances.Add(newItem);
-
-                    if(newItem.useUniqueInstance) {
-                        newItem.active = true;
-                    }
-
-                    newItem.name = itemName;
-                    return newItem;
-                }
-
-                return item.instances.First();
+        public static Item GetItemByID(int itemId) {
+            if (instance.itemDictionary.TryGetValue(itemId, out RegistryItem item)) {
+                return item.GetInstance();
             }
             else {
-                Debug.LogWarning("Item not found with name: " + itemName);
+                Debug.LogWarning("Item not found with ID: " + itemId);
                 return null;
             }
         }
 
 
         public static bool IsItemStackable(string itemName) {
-            if (instance.itemDictionary.TryGetValue(itemName, out RegistryItem item)) {
+            if (GetItemIdByName(itemName, out var id) && instance.itemDictionary.TryGetValue(id, out RegistryItem item)) {
                 return item.item.isStackable;
             }
             else {
@@ -85,13 +154,26 @@ namespace Dk_Utils.Inventory
             }
         }
 
-        public static void AddPassiveItem(Item item) {
-            item.active = false;
-            return;
+        public static bool IsItemDroppable(string itemName) {
+            if (GetItemIdByName(itemName, out var id) && instance.itemDictionary.TryGetValue(id, out RegistryItem item)) {
+                return item.item.isDroppable;
+            }
+
+            return false;
         }
 
-        public void RefreshDictionary() {
-            itemDictionary.Clear();
+        public static void ReturnItem(Item item) {
+            if (instance.itemDictionary.TryGetValue(item.ID, out RegistryItem registryItem)) {
+                registryItem.Return(item);
+            }
+            else {
+                Debug.LogWarning("Item not found with ID: " + item.name);
+            }
+        }
+
+        public void BuildDictionary() {
+            itemDictionary = new Dictionary<int, RegistryItem>();
+            nameToIdMap = new Dictionary<string, int>();
 
             for(int i = 0; i < items.Count; i++) {
                 if (items[i] == null) {
@@ -99,17 +181,65 @@ namespace Dk_Utils.Inventory
                     i--;
                 }
 
-                if (!itemDictionary.ContainsKey(items[i].item.name)) {
-                    items[i].item.active = false; // Ensure the item is not active by default
-                    items[i].instances.Clear();
-                    itemDictionary.Add(items[i].item.name, items[i]);
-                }
+                if (!itemDictionary.ContainsKey(items[i].id)) {
 
+                    itemDictionary.Add(items[i].id, items[i]);
+                    nameToIdMap.Add(items[i].item.name, items[i].id);
+
+                    items[i].Initialize(poolConfig);
+                }
             }
         }
 
-        private void OnValidate() {
-            RefreshDictionary();
+        private void OnDisable() {
+            if(itemDictionary == null) {
+                return;
+            }
+
+            foreach(var itemKV in itemDictionary) {
+                itemKV.Value.ClearInstances();
+            }
+
+            itemDictionary = null;
+        }
+
+        public static ItemData GetDefaultData(int itemId) {
+            if (instance.itemDictionary.TryGetValue(itemId, out RegistryItem item)) {
+                return item.GetDefaultData();
+            }
+            else {
+                Debug.LogWarning("Item not found with ID: " + itemId);
+                return null;
+            }
+        }
+
+        public static string GetItemNameById(int itemId) {
+            if (instance.itemDictionary.TryGetValue(itemId, out RegistryItem registryItem)) {
+                return registryItem.item.name;
+            }
+            else {
+                Debug.LogWarning("Item not found with ID: " + itemId);
+                return null;
+            }
+        }
+
+        public static bool GetItemIdByName(string itemName, out int id) {
+            if (instance.nameToIdMap.TryGetValue(itemName, out  id)) {
+                return true;
+            }
+
+            Debug.LogWarning("Item not found with Name: " + itemName);
+            return false;
+        }
+
+
+        public static ItemCategory GetCategory(int categoryId) {
+            foreach (var category in instance.itemCategories) {
+                if (category.ID == categoryId) {
+                    return category;
+                }
+            }
+            return null;
         }
     }
 }

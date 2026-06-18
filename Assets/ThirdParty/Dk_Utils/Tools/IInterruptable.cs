@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace Dk_Utils.UnityTools
+namespace Dk_Utils.Tools
 {
     public interface IInterruptable
     {

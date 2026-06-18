@@ -4,16 +4,17 @@ using UnityEngine;
 
 namespace Dk_Utils.StateMachine {
 
+    [System.Serializable]
     [GeneratePropertyBag]
     public class StateModifier {
 
-        protected RuntimeState State { get; private set; }
+        protected State State { get; private set; }
         protected BlackBoard BlackBoard { get; private set; }
 
         public bool isInitialized { get; private set; } = false;
 
 
-        public void Initialize(RuntimeState state, BlackBoard blackBoard) {
+        public void Initialize(State state, BlackBoard blackBoard) {
             if(isInitialized || state == null) {
                 return;
             }
@@ -23,8 +24,8 @@ namespace Dk_Utils.StateMachine {
 
             OnInitialize();
 
-            if(State.GetInvocationType() != StateInvocationType.Regular) {
-                EnableTrigger(State.GetRuntimeStateMachine().Callbacks);
+            if(State.enabled && State.GetInvocationType() != StateInvocationType.Regular) {
+                EnableTrigger(State.GetRuntimeStateMachine().StateCallbacks);
             }
             isInitialized = true;
         }
@@ -37,7 +38,7 @@ namespace Dk_Utils.StateMachine {
             }
 
             if (State.GetInvocationType() != StateInvocationType.Regular) {
-                DisableTrigger(State.GetRuntimeStateMachine().Callbacks);
+                DisableTrigger(State.GetRuntimeStateMachine().StateCallbacks);
             }
 
             Dispose();
@@ -77,7 +78,7 @@ namespace Dk_Utils.StateMachine {
         }
 
 
-        protected T GetState<T>() where T : State {
+        protected T GetState<T>() where T : StateDefinition {
             if (State.definition == null) {
                 return null;
             }

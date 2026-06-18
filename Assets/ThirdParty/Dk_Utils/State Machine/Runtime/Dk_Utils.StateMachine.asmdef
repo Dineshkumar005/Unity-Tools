@@ -1,0 +1,14 @@
+{
+    "name": "Dk_Utils.StateMachine",
+    "rootNamespace": "Dk_Utils.StateMachine",
+    "references": [],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -1,0 +1,20 @@
+{
+    "name": "Dk_Utils.SceneManagement.Editor",
+    "rootNamespace": "Dk_Utils.SceneManagement.Editor",
+    "references": [
+        "Dk_Utils.SceneManagement",
+        "Dk_Utils.SaveSystem",
+        "Dk_Utils"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

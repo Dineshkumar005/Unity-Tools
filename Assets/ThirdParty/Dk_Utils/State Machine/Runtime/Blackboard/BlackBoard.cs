@@ -1,4 +1,3 @@
-using Dk_Utils.EditorTools;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -211,6 +210,10 @@ namespace Dk_Utils.StateMachine
         }
 
         public void SetShared(BlackBoard parent) {
+            if (parent == this) {
+                Debug.LogError("Blackboard cannot share itself!");
+                return;
+            }
             Shared = parent;
         }
 

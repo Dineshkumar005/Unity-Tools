@@ -1,6 +1,6 @@
-using Dk_Utils.EditorTool;
 using Dk_Utils.Events;
-using Dk_Utils.Stats;
+using Dk_Utils.Attributes;
+using Dk_Utils.StatSystem;
 using System;
 using UnityEngine;
 
@@ -36,13 +36,14 @@ namespace Dk_Utils.Quests
         public float value;
 
 
-        public override void Track(QuestTrackInfo questTrackInfo) {
+        public override void Start(QuestTrackInfo questTrackInfo) {
             trackInfo = questTrackInfo;
 
             if (!IsValid()) {
                 Fail();
                 return;
             }
+
 
             if (statReference == null) {
                 statReference = new StatReference(statName);
@@ -61,11 +62,36 @@ namespace Dk_Utils.Quests
                 return;
             }
 
-            statReference.OnValueChange = Process;
-            Status = Status.Waiting;
+            if (!statReference.IsValid()) {
+                Fail();
+                return;
+            }
 
+            Status = Status.Waiting;
             UpdateProgress();
-            return;
+        }
+
+        public override void Track(QuestTrackInfo questTrackInfo) {
+            trackInfo = questTrackInfo;
+
+            if (statReference == null) {
+                statReference = new StatReference(statName);
+
+                if (initMode == InitMode.Target) {
+                    InitStatWithTarget();
+                }
+                else {
+                    InitStatWithService();
+                }
+
+                statReference.Initialize();
+            }
+
+            if (!statReference.IsValid()) {
+                return;
+            }
+
+            statReference.OnValueChange = Process;
         }
 
         private void InitStatWithTarget() {
@@ -77,6 +103,9 @@ namespace Dk_Utils.Quests
             if (trackInfo.target.TryGetComponent(out StatsManager statsManager) && statsManager.TryGetStat(statName, out var stat)) {
                 statReference.SetStat(stat);
             }
+            else {
+                Debug.Log("Stat not found");
+            }
         }
 
         private void InitStatWithService() {
@@ -85,7 +114,7 @@ namespace Dk_Utils.Quests
         }
 
         public override void Untrack() {
-            if (statReference == null) {
+            if (statReference == null || !statReference.IsValid()) {
                 return;
             }
 
@@ -128,6 +157,22 @@ namespace Dk_Utils.Quests
 
         public override bool IsCompleted() {
             return Status == Status.Success;
+        }
+
+        public override Task Clone() {
+            return new StatTask() {
+                id = id,
+                name = name,
+                description = description,
+                icon = icon,
+                unTrackOnCompletion = unTrackOnCompletion,
+
+                statName = statName,
+                initMode = initMode,
+                @operator = @operator,
+                value = value,
+                channelReference = channelReference,
+            };
         }
     }
 }

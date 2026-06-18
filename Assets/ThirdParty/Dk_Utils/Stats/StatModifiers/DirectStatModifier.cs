@@ -3,8 +3,7 @@ using System.Threading.Tasks;
 using UnityEngine;
 
 
-namespace Dk_Utils.Stats
-{
+namespace Dk_Utils.StatSystem {
     [System.Serializable]
     public class DirectStatModifier : StatModifier
     {
@@ -19,17 +18,18 @@ namespace Dk_Utils.Stats
 
         public DirectStatModifier() : base(true) { }
 
-        public DirectStatModifier(string name, string statName, StatModifierValueType valueType, StatModifierCategory category, int order, object source) : base(true) {
+        public DirectStatModifier(string name, string statName, float value, ValueType valueType, StatusType category, int order, object source) : base(true) {
             this.name = name;
             this.statsName = statName;
+            this.value = value;
             this.valueType = valueType;
             this.category = category;
             this.source = source;
             this.order = order;
         }
 
-        public DirectStatModifier(string name, string statName, StatModifierValueType valueType, StatModifierCategory category, object source) :
-            this(name, statName, valueType, category, (int)valueType, source) {
+        public DirectStatModifier(string name, string statName, float value, ValueType valueType, StatusType category, object source) :
+            this(name, statName, value, valueType, category, (int)valueType, source) {
         }
 
         public override void Enable() {
@@ -46,7 +46,7 @@ namespace Dk_Utils.Stats
                 updateTask = UpdateAsync();
             }
             else {
-                OnDirty?.Invoke(this);
+                SetDirty();
                 Disable();
             }
 
@@ -56,7 +56,7 @@ namespace Dk_Utils.Stats
             float rate = value/duration;
             float startTime = Time.realtimeSinceStartup;
             while (timeLeft >= 0 && !cancellationTokenSource.Token.IsCancellationRequested) {
-                OnDirty?.Invoke(this);
+                SetDirty();
                 await Awaitable.NextFrameAsync(cancellationTokenSource.Token);
                 timeLeft -= Time.deltaTime;
             }
@@ -71,7 +71,7 @@ namespace Dk_Utils.Stats
             }
 
             //cancellationTokenSource.Cancel();
-            OnExpired?.Invoke(this);
+            OnExpire();
         }
 
         public override float Calculate(float currenValue, float baseValue) {

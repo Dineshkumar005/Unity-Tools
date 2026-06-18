@@ -3,7 +3,7 @@ using Dk_Utils.Events;
 using System.Collections.Generic;
 using UnityEngine.Events;
 using System;
-using Dk_Utils.EditorTools;
+using Dk_Utils.Attributes;
 using Unity.Properties;
 
 namespace Dk_Utils.Quests
@@ -12,6 +12,16 @@ namespace Dk_Utils.Quests
     [Serializable]
     public class QuestSO : ScriptableObject 
     {
-        public QuestInfo info;
+        [SerializeField]
+        public QuestInfo info = new();
+
+
+        private void OnEnable() {
+            info.QuestName = name;
+        }
+
+        private void OnValidate() {
+            info.QuestName = name;
+        }
     }
 }

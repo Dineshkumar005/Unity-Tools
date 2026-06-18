@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using UnityEditor.Graphs;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -114,7 +112,12 @@ namespace Dk_Utils.UGUI
                 currentPageGroup.Close();
             }
 
-            currentPageGroup = pageGroupInstances.FirstOrDefault(p => string.Equals(p.groupName, pageGroupName, StringComparison.OrdinalIgnoreCase));
+            foreach(var pageGroup in pageGroupInstances) {
+                if(string.Equals(pageGroup.groupName, pageGroupName, StringComparison.OrdinalIgnoreCase)) {
+                    currentPageGroup = pageGroup;
+                }
+            }
+
             currentPageGroup.Open();
         }
 

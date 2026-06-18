@@ -2,7 +2,8 @@
     "name": "Dk_Utils.StateMachine.Editor",
     "rootNamespace": "Dk_Utils.StateMachine.Editor",
     "references": [
-        "GUID:474af25e4d9ff534b865eb91799a7c5f"
+        "Dk_Utils.StateMachine",
+        "Dk_Utils.EditorTools"
     ],
     "includePlatforms": [
         "Editor"

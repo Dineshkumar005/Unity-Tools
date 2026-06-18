@@ -1,0 +1,28 @@
+.error-bg{
+    background-color : rgb(134, 27, 45);
+}
+
+.warning-bg{
+    background-color : rgb(151, 128, 75);
+}
+
+.delete-btn:hover, .error-bg:hover {
+    background-color: rgb(170, 37, 37);
+}
+    
+.delete-btn:active, .error-bg:active {
+    background-color: rgb(133, 29, 29);
+}
+
+.btn {
+    height: 20px;
+    width: 100px;
+    display: flex;
+    flex-shrink: 1;
+    min-width: auto;
+}
+
+.dark-bg {
+    background-color: rgb(48, 48, 48);
+}
+

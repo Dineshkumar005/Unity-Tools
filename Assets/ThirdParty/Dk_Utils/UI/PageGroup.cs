@@ -1,7 +1,7 @@
 using UnityEngine;
 using System.Collections.Generic;
 using System;
-using System.Linq;
+//using System.Linq;
 
 namespace Dk_Utils.UGUI
 {
@@ -168,7 +168,13 @@ namespace Dk_Utils.UGUI
         }
 
         public void OpenPage(string pageName) {
-            Page page = pageInstances.FirstOrDefault(p => p.pageName == pageName);
+            Page page = null;
+            foreach (var pageInstance in pageInstances) {
+                if (pageInstance.pageName == pageName) {
+                    page = pageInstance;
+                }
+            }
+
             if (page != null) {
                 if (page.isVisible) {
                     Debug.LogWarning($"Page '{pageName}' is already open in page '{groupName}'.");
@@ -196,7 +202,13 @@ namespace Dk_Utils.UGUI
         }
 
         public bool HasPage(string pageName) {
-            return pageInstances.Any(p => p.pageName == pageName);
+            foreach(var page in pageInstances) {
+                if(page.pageName == pageName) {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public void ClosePage(string pageName) {
@@ -205,9 +217,14 @@ namespace Dk_Utils.UGUI
                 return;
             }
 
-            Page page = activePages.Values.FirstOrDefault(p => p.pageName == pageName);
+            Page page = null;
+            foreach (var pageInstance in pageInstances) {
+                if (pageInstance.pageName == pageName) {
+                    page = pageInstance;
+                }
+            }
 
-            if(page == null) {
+            if (page == null) {
                 Debug.LogWarning($"Page not found {pageName}");
             }
 

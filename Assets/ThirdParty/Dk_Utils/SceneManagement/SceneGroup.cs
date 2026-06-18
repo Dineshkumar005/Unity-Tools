@@ -1,17 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
-using System.Linq;
-using System.Threading.Tasks;
 using System;
-using Dk_Utils.EditorTools;
+using Dk_Utils.Attributes;
 
-
-
-
-
-//#if UNITY_EDITOR
-//using UnityEditor;
-//#endif
 
 namespace Dk_Utils.SceneManagement {
     [CreateAssetMenu(menuName = "Scene/Scene Group", order = 5)]

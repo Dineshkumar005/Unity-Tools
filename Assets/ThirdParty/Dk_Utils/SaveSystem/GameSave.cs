@@ -1,8 +1,10 @@
-using UnityEngine;
-using System.IO;
 using System;
-using System.Linq;
+//using System.Linq;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using UnityEngine;
 
 
 namespace Dk_Utils.SaveSystem
@@ -37,7 +39,14 @@ namespace Dk_Utils.SaveSystem
 
 
         private static GameSave _instance;
-        private static GameSave instance => _instance ??= ScriptableObject.CreateInstance<GameSave>();
+        private static GameSave instance {
+            get {
+                if (!_instance) {
+                    _instance = ScriptableObject.CreateInstance<GameSave>();
+                }
+                return _instance;
+            }
+        }
         public static string DEFAULT_PATH =>  Path.Combine(rootPath, BaseFolderName);
 
         private DataContainer globalData = null;
@@ -90,13 +99,20 @@ namespace Dk_Utils.SaveSystem
         }
 
 
-        public static void CreateData(string dataName, string fileName, string relativeDirectory = null, bool encrypted = true) {
-            instance.gameDataDictionary[dataName] = new DataContainer(
+        public static DataContainer CreateData(string dataName, string fileName, string relativeDirectory = null, bool encrypted = true) {
+            if (instance.gameDataDictionary.TryGetValue(dataName, out DataContainer data)) {
+                return data;
+            }
+
+            var dataContainer = new DataContainer(
                 dataName,
                 fileName,
                 relativeDirectory,
                 encrypted
             );
+
+            instance.gameDataDictionary[dataName] = dataContainer;
+            return dataContainer;
         }
 
 
@@ -131,12 +147,21 @@ namespace Dk_Utils.SaveSystem
             instance.globalData?.SetValue(key, value);
         }
 
-        public static void SaveData(bool overrideData = false) {
+        public static void SaveData(bool overrideData = false, bool serializeOnMainThread = false) {
             if (instance.globalData == null) {
                 Debug.LogError("No game data to save.");
                 return;
             }
             instance.globalData.Save(overrideData);
+        }
+
+        public static async Task SaveDataAsync(bool overrideData = false, bool serializeOnMainThread = false) {
+            if (instance.globalData == null) {
+                Debug.LogError("No game data to save.");
+                return;
+            }
+
+            await instance.globalData.SaveAsync(overrideData, serializeOnMainThread);
         }
 
         public static DataContainer LoadData(string path = null, bool encrypted = true) {
@@ -145,12 +170,21 @@ namespace Dk_Utils.SaveSystem
                 return null;
             }
 
-            DataContainer  data = DataContainer.Load(path, encrypted);
+            DataContainer data = DataContainer.Load(path, encrypted);
             instance.gameDataDictionary[data.info.containerName] = data;
             return data;
         }
 
+        public static async Task<DataContainer> LoadDataAsync(string path = null, bool encrypted = true, bool serializeOnMainThread = false) {
+            if (!File.Exists(path)) {
+                Debug.LogError($"File {path} does not exist.");
+                return null;
+            }
 
+            DataContainer data = await DataContainer.LoadAsync(path, encrypted, null, serializeOnMainThread);
+            instance.gameDataDictionary[data.info.containerName] = data;
+            return data;
+        }
 
         public static string[] GetAllSaves(string path = null, string pattern = "*.json") {
             if (string.IsNullOrEmpty(path)) {
@@ -170,11 +204,17 @@ namespace Dk_Utils.SaveSystem
                 return null;
             }
 
-            Dictionary<string, string> saves = Directory.GetFiles(path, pattern, SearchOption.AllDirectories)
-                .ToDictionary(
-                    x => Path.GetFileName(x),
-                    x => x
-                );
+            string[] files = Directory.GetFiles(path, pattern, SearchOption.AllDirectories);
+            Dictionary<string, string> saves = new Dictionary<string, string>();
+
+            foreach (string filePath in files) {
+                string fileName = Path.GetFileName(filePath);
+
+                // Manual check to prevent "An item with the same key has already been added"
+                if (!saves.ContainsKey(fileName)) {
+                    saves.Add(fileName, filePath);
+                }
+            }
 
             return saves;
         }

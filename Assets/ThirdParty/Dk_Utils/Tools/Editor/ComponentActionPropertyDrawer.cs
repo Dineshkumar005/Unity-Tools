@@ -1,5 +1,5 @@
-﻿using Dk_Utils.EditorTool;
-using Dk_Utils.EditorTools;
+﻿using Dk_Utils.EditorTools;
+using Dk_Utils.Tools.ComponentActions;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -8,9 +8,8 @@ using UnityEditor;
 using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.UIElements;
-using static UnityEditor.Search.SearchValue;
 
-namespace Dk_Utils.UnityTools.Editor {
+namespace Dk_Utils.Tools.Editor {
     [CustomPropertyDrawer(typeof(ComponentAction), true)]
     public class ComponentActionPropertyDrawer : PropertyDrawer {
         private static readonly List<string> HiddenProps = new()
@@ -127,8 +126,14 @@ namespace Dk_Utils.UnityTools.Editor {
 
                 BindElement(ve, elementProperty);
             };
+            parametersListView.unbindItem = (ve, i) => {
+                UnbindElement(ve);
+            };
 
-            parametersListView.itemsSource = Enumerable.Range(0, parametersListProp.arraySize).ToList();
+            parametersListView.itemsSource = new List<int>();
+            for (int i = 0; i < parametersListProp.arraySize; i++)
+                parametersListView.itemsSource.Add(i);
+
             parametersListView.Bind(property.serializedObject);
             root.Add(parametersListView);
 
@@ -139,7 +144,10 @@ namespace Dk_Utils.UnityTools.Editor {
                     return;
                 }
 
-                parametersListView.itemsSource = Enumerable.Range(0, parametersListProp.arraySize).ToList();
+                parametersListView.itemsSource = new List<int>();
+                for (int i = 0; i < parametersListProp.arraySize; i++)
+                    parametersListView.itemsSource.Add(i);
+
                 parametersListView.Rebuild();
                 parametersListView.style.display = DisplayStyle.Flex;
             });
@@ -192,7 +200,7 @@ namespace Dk_Utils.UnityTools.Editor {
                 if (!GetMethods(componentTypeName, out var methods) || methods.Length == 0)
                     return;
 
-                var picker = new CustomPickerWindow();
+                var picker = CustomPickerWindow.GetInstance();
                 foreach (var method in methods) {
                     string methodName = FormatMethodName(method);
                     picker.AddItem(methodName, method, (obj) => {
@@ -222,7 +230,9 @@ namespace Dk_Utils.UnityTools.Editor {
 
             object targetObj = GetTargetObjectOfProperty(property);
             if (targetObj is ComponentAction action) {
-                action.UpdateMethodInfo(method);
+                Undo.RegisterCompleteObjectUndo(property.serializedObject.targetObject, "Change Method");
+
+                ComponentAction.Utility.UpdateMethodInfo(action, method);
             }
         }
 
@@ -248,13 +258,10 @@ namespace Dk_Utils.UnityTools.Editor {
                 return $"{FormatType(t.GetElementType())}[]";
 
             if (t.IsGenericType) {
-                // Get the generic type name without the `1 suffix
                 string typeName = t.Name.Split('`')[0];
 
-                // Get the actual type arguments (this is where List<GameObject> comes from)
                 Type[] args = t.GetGenericArguments();
 
-                // Format each type argument recursively
                 string argStr = string.Join(", ", args.Select(FormatType));
 
                 return $"{typeName}<{argStr}>";
@@ -269,7 +276,6 @@ namespace Dk_Utils.UnityTools.Editor {
 
             return $"{method.Name}({parameters})";
         }
-
 
         private static Type GetComponentType(string typeName) {
             if (string.IsNullOrEmpty(typeName)) return null;
@@ -290,7 +296,7 @@ namespace Dk_Utils.UnityTools.Editor {
                 return false;
             }
 
-            methods = type.GetMethods(BindingFlags.Instance | BindingFlags.Public)
+            methods = type.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.Static)
                           .Where(m => !m.IsSpecialName && !m.GetParameters().Any(p => p.ParameterType.IsByRef || p.IsOut))
                           .ToArray();
 
@@ -318,7 +324,6 @@ namespace Dk_Utils.UnityTools.Editor {
 
             return obj;
         }
-
 
         private static VisualElement CreateElement() {
 
@@ -359,8 +364,26 @@ namespace Dk_Utils.UnityTools.Editor {
 
             propertyField.AddToClassList("hide-property-toggle");
             propertyField.AddToClassList("dark-bg");
-
             element.Add(propertyField);
+
+            GenericField genericField = new GenericField();
+            genericField.name = "GenericField";
+            genericField.style.flexGrow = 1;
+            genericField.style.SetMargin(1, 2, 1, 0);
+
+            genericField.AddToClassList("dark-bg");
+            genericField.AddToClassList("display-none");
+            element.Add(genericField);
+
+            GenericListField genericListField = new GenericListField();
+            genericListField.name = "GenericListField";
+            genericListField.style.flexGrow = 1;
+            genericListField.style.SetMargin(1, 2, 1, 0);
+
+            genericListField.AddToClassList("dark-bg");
+            genericListField.AddToClassList("display-none");
+            element.Add(genericListField);
+
             return element;
         }
 
@@ -370,6 +393,8 @@ namespace Dk_Utils.UnityTools.Editor {
             }
 
             var propertyField = element.Q<PropertyField>("ValueField");
+            var genericField = element.Q<GenericField>("GenericField");
+            var genericListField = element.Q<GenericListField>("GenericListField");
             var label = element.Q<Label>("DisplayLabel");
 
             var selectBtn = element.Q<Button>("SelectButton");
@@ -383,35 +408,67 @@ namespace Dk_Utils.UnityTools.Editor {
             var parameterTypeNameProperty = property.FindPropertyRelative("parameterTypeName");
             var isOptionalProperty = property.FindPropertyRelative("isOptional");
 
+            label.text = ObjectNames.NicifyVariableName(nameProperty.stringValue);
+            genericField.Hide();
+            genericListField.Hide();
+            propertyField.Hide();
+
+            genericField.Unbind();
+            genericListField.Unbind();
+            propertyField.Unbind();
+
+            VisualElement activeField = propertyField;
+
             var obj = (property.boxedValue as ComponentAction.IParameter);
 
-            Type elementType = Type.GetType(parameterTypeNameProperty.stringValue);
+            Type elementType = ComponentAction.Utility.GetType(parameterTypeNameProperty.stringValue);
             List<Type> availableTypes = new();
 
-            if (valueProperty.isArray) {
-                selectBtn.SetEnabled(false);
-            }
-            else if (elementType.IsValueType) {
-                selectBtn.SetEnabled(false);
-            }
-            else {
-                availableTypes.AddRange(AppDomain.CurrentDomain.GetAssemblies()
-                    .SelectMany(assembly => assembly.GetTypes())
-                    .Where(t => t.IsClass && !t.IsAbstract && elementType.IsAssignableFrom(t))
-                    .ToList()
-                );
+            if (elementType != null) {
 
-                if (availableTypes.Count < 2) {
+                if (elementType.IsValueType) {
                     selectBtn.SetEnabled(false);
+                }
+                else {
+                    availableTypes.AddRange(AppDomain.CurrentDomain.GetAssemblies()
+                        .SelectMany(assembly => assembly.GetTypes())
+                        .Where(t => t.IsClass && !t.IsAbstract && elementType.IsAssignableFrom(t))
+                        .ToList()
+                    );
 
-                    if(obj.Value == null) {
-                        obj.Reset();
+                    if (availableTypes.Count < 2) {
+                        selectBtn.SetEnabled(false);
+
+                        if (obj.Value == null) {
+                            obj.Reset();
+                        }
                     }
                 }
+
+                bool isList =
+                    elementType.IsArray ||
+                    (elementType.IsGenericType &&
+                     elementType.GetGenericTypeDefinition() == typeof(List<>));
+
+                if (isList) {
+                    genericListField.BindProperty(valueProperty, elementType);
+                    activeField = genericListField;
+                }
+                else if (elementType.IsAbstract || elementType.IsInterface || elementType.IsGenericType) {
+                    genericField.BindProperty(valueProperty, elementType);
+                    activeField = genericField;
+                }
+                else {
+                    propertyField.BindProperty(valueProperty);
+                    activeField = propertyField;
+                }
+            }
+            else {
+                propertyField.BindProperty(valueProperty);
+                activeField = propertyField;
             }
 
-            label.text = ObjectNames.NicifyVariableName(nameProperty.stringValue);
-            propertyField.BindProperty(valueProperty);
+                //propertyField.BindProperty(valueProperty);
 
             Action updatePropertyHeader = () => {
                 ListView listView = propertyField.Q<ListView>();
@@ -420,17 +477,16 @@ namespace Dk_Utils.UnityTools.Editor {
                     if (propertyFoldout != null) {
                         propertyFoldout.value = true;
 
-                        var toggle = propertyFoldout.Q<Toggle>();
-                        if (toggle != null) { 
-                            toggle.style.display = DisplayStyle.None; 
-                        }
+                        propertyFoldout.Q<Toggle>().Hide();
                     }
                 }
             };
 
             viewBtn.RegisterCallbackOnce<ClickEvent>((e) => {
                 propertyField.schedule.Execute(() => {
-                    updatePropertyHeader();
+                    if (propertyField.isVisible()) {
+                        updatePropertyHeader();
+                    }
                 }).StartingIn(0);
             });
 
@@ -444,12 +500,10 @@ namespace Dk_Utils.UnityTools.Editor {
                         displayType = runtimeValue.GetType();
                     }
                     else {
-                        // 2. Fallback to METHOD PARAMETER TYPE (GameObject[])
                         if (!string.IsNullOrEmpty(parameterTypeNameProperty.stringValue))
                             displayType = Type.GetType(parameterTypeNameProperty.stringValue);
                     }
 
-                    // 3. Always format via reflection (NEVER use arrayElementType)
                     if (displayType != null) {
                         string niceName = GetArrayElementTypeName(displayType);
                         selectBtn.text = niceName;
@@ -472,12 +526,15 @@ namespace Dk_Utils.UnityTools.Editor {
                 VisualElement bg = viewBtn.Q<VisualElement>("BG");
 
                 if (!val) {
-                    propertyField.style.display = DisplayStyle.None;
+                    activeField.Hide();
+
                     bg.style.backgroundImage = Background.FromTexture2D(EditorGUIUtility.IconContent("d_scenevis_visible").image as Texture2D);
                     valueProperty.isExpanded = false;
                 }
                 else {
-                    propertyField.style.display = DisplayStyle.Flex;
+                    activeField.Show();
+
+                    //propertyField.style.display = DisplayStyle.Flex;
                     bg.style.backgroundImage = Background.FromTexture2D(EditorGUIUtility.IconContent("d_scenevis_hidden").image as Texture2D);
                     valueProperty.isExpanded = true;
                 }
@@ -496,10 +553,10 @@ namespace Dk_Utils.UnityTools.Editor {
 
                         //toggleView
 
-                        Foldout propertyFoldout = propertyField.Q<Foldout>();
-                        if (propertyFoldout != null) {
-                            propertyFoldout.value = false;
-                        }
+                        //Foldout propertyFoldout = propertyField.Q<Foldout>();
+                        //if (propertyFoldout != null) {
+                        //    propertyFoldout.value = false;
+                        //}
 
                         valueProperty.boxedValue = newValue;
                         valueProperty.serializedObject.ApplyModifiedProperties();
@@ -527,6 +584,17 @@ namespace Dk_Utils.UnityTools.Editor {
             toggleView(valueProperty.isExpanded);
         }
 
+        private static void UnbindElement(VisualElement element) {
+            var genericField = element.Q<GenericField>("GenericField");
+            var genericListField = element.Q<GenericListField>("GenericListField");
+            var propertyField = element.Q<PropertyField>("ValueField");
+
+            BindingExtensions.Unbind(genericField);
+            BindingExtensions.Unbind(genericListField);
+            propertyField.Unbind();
+        }
+
+
         private static string GetArrayElementTypeName(Type type) {
             if (type == null)
                 return "null";
@@ -549,32 +617,27 @@ namespace Dk_Utils.UnityTools.Editor {
         public static object CreateDefaultValue(Type type) {
             if (type == null) return null;
 
-            // Handle string
             if (type == typeof(string))
                 return string.Empty;
 
-            // Handle arrays
             if (type.IsArray) {
                 Type elementType = type.GetElementType();
-                return Array.CreateInstance(elementType, 0); // empty array
+                return Array.CreateInstance(elementType, 0);
             }
 
-            // Handle List<T>
             if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(List<>)) {
                 Type elementType = type.GetGenericArguments()[0];
                 Type listType = typeof(List<>).MakeGenericType(elementType);
                 return Activator.CreateInstance(listType);
             }
 
-            // Handle primitive/value types (int, float, bool, etc.)
             if (type.IsValueType)
                 return Activator.CreateInstance(type);
 
-            // For other classes, attempt default constructor
+
             if (!type.IsAbstract && !type.ContainsGenericParameters)
                 return Activator.CreateInstance(type);
 
-            // Fallback for unhandled types
             return null;
         }
 
@@ -622,20 +685,16 @@ namespace Dk_Utils.UnityTools.Editor {
 
 
         private void AddOtherPropertyGUI(SerializedProperty property, VisualElement root) {
-            // Iterate over all visible child properties
             SerializedProperty iterator = property.Copy();
             SerializedProperty end = iterator.GetEndProperty();
 
-            // Move to first child
             bool enterChildren = true;
             while (iterator.NextVisible(enterChildren) && !SerializedProperty.EqualContents(iterator, end)) {
                 enterChildren = false;
 
-                // Skip hidden or internal fields
                 if (HiddenProps.Contains(iterator.name))
                     continue;
 
-                // Create a PropertyField for each visible (non-hidden) field
                 PropertyField field = new PropertyField(iterator);
                 field.name = iterator.name;
                 field.BindProperty(iterator);

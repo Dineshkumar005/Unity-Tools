@@ -1,69 +1,42 @@
 using System.Collections.Generic;
 using UnityEngine;
-using Dk_Utils.Inventory.Items;
 using System.Linq;
-using UnityEngine.UIElements;
-using Unity.Plastic.Newtonsoft.Json;
+using Newtonsoft.Json;
+using System;
+using Dk_Utils.Attributes;
 
 namespace Dk_Utils.Inventory
 {
     [CreateAssetMenu(fileName = "Inventory", menuName = "Inventory/Inventory")]
-    public class Inventory : ScriptableObject, IMasterItemManager, IResourceManager
+    public class Inventory : ScriptableObject, IMasterItemManager // , IResourceManager
     {
         [JsonIgnore]
         public Transform target;
-        public List<BasicItemSlot> generalItemSlots = new List<BasicItemSlot>();
-        public List<IItemManager> sources = new List<IItemManager>();
-        public IItemManager activeSource;
+        
+        [SerializeReference, GenericList]
+        public List<ItemSlotGroup> itemSlotGroups = new List<ItemSlotGroup>();
 
-        public int Add(string resourceName, int amount) {
-            //foreach (var resource in resources) {
-            //    if (resource.baseItem.name == resourceName) {
-            //        return resource.baseItem.Add(resourceName, amount);
-            //    }
-            //}
-            return amount;
-        }
-
-        public int Get(string resourceName, int amount) {
-            //foreach (var resource in resources) {
-            //    if (resource.baseItem.name == resourceName) {
-            //        return resource.baseItem.Get(resourceName, amount);
-            //    }
-            //}
-            return 0;
-        }
-
-
-        public bool Has(string resourceName, int amount = 1) {
-            //int totalAmount = 0;
-            //foreach (var resource in resources) {
-            //    if (resource.baseItem.name == resourceName) {
-            //        ResourceItem.ResourceItemData resourceData = resource.baseItem.data as ResourceItem.ResourceItemData;
-            //        totalAmount += resourceData.currentAmount;
-            //        if (totalAmount >= amount) {
-            //            return true;
-            //        }
-            //    }
-            //}
-            return false;
-        }
-
+        public List<BasicItemSlot> itemSlots = new List<BasicItemSlot>();        
+        
         public bool AddItem(Item item) {
             if (item == null) {
                 Debug.LogError("Item is null");
                 return false;
             }
-            if (item.isStackable) {
-                foreach (var slot in generalItemSlots) {
-                    if (slot.baseItem.name == item.name && slot.AddItem(item)) {
-                        return true;
-                    }
+
+            foreach (var group in itemSlotGroups) {
+                if (!group.autoAddOrRemove) {
+                    continue;
+                }
+
+                if (group.AddItem(item)) {
+                    return true;
                 }
             }
-            foreach (var slot in generalItemSlots) {
-                if (slot.baseItem == null) {
-                    return slot.AddItem(item);
+
+            foreach (var slot in itemSlots) {
+                if (slot.AddItem(item)) {
+                    return true;
                 }
             }
             return false;
@@ -75,78 +48,98 @@ namespace Dk_Utils.Inventory
                 return newItems;
             }
 
-            HashSet<string> overflowItems = new HashSet<string>();
-
-            foreach (Item item in newItems.ToList()) {
-                if (item == null) {
-                    Debug.LogError("Item is null");
-                    continue;
-                }
-
-                if (overflowItems.Contains(item.name)) {
-                    continue;
-                }
-
-                bool isAdded = false;
-
-                if (item.isStackable) {
-                    foreach (var slot in generalItemSlots) {
-                        if (slot.baseItem.name == item.name && slot.AddItem(item)) {
-                            isAdded = true;
-                            break;
-                        }
-                    }
-                }
-                else {
-                    foreach (var slot in generalItemSlots) {
-                        if (slot.baseItem == null) {
-                            if (slot.AddItem(item)) {
-                                isAdded = true;
-                                break;
-                            }
-                        }
-                    }
-
-                }
-
-                if (isAdded) {
-                    newItems.Remove(item);
-                }
-                else {
-                    overflowItems.Add(item.name);
+            for(int i = 0; i < newItems.Count; i++) {
+                if (AddItem(newItems[i])) {
+                    newItems.RemoveAt(i);
+                    i--;
                 }
             }
+
             return newItems;
         }
 
         public List<string> GetAllItemNames() {
             List<string> itemNames = new List<string>();
-            foreach (var slot in generalItemSlots) {
-                if (slot.baseItem != null && !itemNames.Contains(slot.baseItem.name)) {
-                    itemNames.Add(slot.baseItem.name);
+            foreach (var slot in itemSlots) {
+                if (slot.item != null && !itemNames.Contains(slot.item.name)) {
+                    itemNames.Add(slot.item.name);
                 }
             }
+
+            foreach(var group in itemSlotGroups) {
+                itemNames.AddRange(group.GetAllItemNames());
+            }
+
             return itemNames;
         }
 
+        public Item GetItemById(int id, int amount) {
+            foreach(var group in itemSlotGroups) {
+                var item = group.GetItemById(id, amount);
+                if (item != null) return item;
+            }
+
+            foreach (var slot in itemSlots) {
+                var item = slot.GetItemById(id);
+                if (item != null) return item;
+            }
+
+            return null;
+        }
+
+
         public Item GetItem(string itemName, int amount = 1) {
             Item result = null;
-            bool isStackable = ItemDatabase.IsItemStackable(itemName);
 
-            foreach (var slot in generalItemSlots) {
-                if (slot.baseItem == null || slot.baseItem.name != itemName) {
+            foreach(var group in itemSlotGroups) {
+                if (!group.autoAddOrRemove) {
                     continue;
                 }
 
-                if (isStackable) {
-                    slot.GetItem(itemName, out result, ref amount, result);
+                var item = group.GetItem(itemName, amount);
+                if (item != null) {
+                    if(!item.isStackable) {
+                        return item;
+                    }
+                    else {
+                        if(result != null) {
+                            result.CombineItem(item);
+                        }
+                        else {
+                            result = item;
+                        }
+                    }
 
-                    if (result != null && (result.data.quantity >= amount || result.data.quantity == result.maxStackSize)) {
+                    amount -= item.data.quantity;
+                    if (amount <= 0) {
                         return result;
                     }
                 }
-                else {
-                    return slot.GetItem(itemName);
+            }
+
+            foreach (var slot in itemSlots) {
+                if (slot.IsEmpty()) {
+                    continue;
+                }
+
+                var item = slot.GetItem(itemName, amount);
+                if (item != null) {
+                    if (!item.isStackable) {
+                        return item;
+                    }
+
+
+                    if (result = null) {
+                        result = item;
+                    }
+                    else {
+                        result.CombineItem(item);
+                    }
+
+                    amount -= item.data.quantity;
+                    if (amount <= 0) {
+                        break;
+                    }
                 }
             }
 
@@ -155,65 +148,92 @@ namespace Dk_Utils.Inventory
 
 
         public List<Item> GetItems(string itemName, int amount = 1) {
+            List<Item> result = new List<Item>();
 
-            if (ItemDatabase.IsItemStackable(itemName)) {
+            foreach (var group in itemSlotGroups) {
+                if (!group.autoAddOrRemove) {
+                    continue;
+                }
 
-                HashSet<Item> result = new HashSet<Item>();
-                Item retrievedItem = null;
+                var items = group.GetItems(itemName, amount);
+                foreach(var item in items) {
+                    amount -= item.data.quantity;
+                    result.Add(item);
+                }
 
-                for (int i = 0; i < generalItemSlots.Count; i++) {
-                    if (generalItemSlots[i].baseItem == null || generalItemSlots[i].baseItem.name != itemName) {
-                        continue;
-                    }
-                    bool repeat = !generalItemSlots[i].GetItem(itemName, out retrievedItem, ref amount, retrievedItem);
-                    if (retrievedItem == null) {
-                        Debug.LogError("Item is null");
-                        continue;
-                    }
+                if (amount <= 0) {
+                    return GroupItems(result);
+                }
+            }
 
-                    result.Add(retrievedItem);
+            foreach(var slot in itemSlots) {
+                var item = slot.GetItem(itemName, amount);
+                if(item != null) {
+                    result.Add(item);
+                    amount -= item.data.quantity;
 
-                    if (retrievedItem.data.quantity == retrievedItem.maxStackSize) {
-                        retrievedItem = null;
-                    }
-
-                    if (amount <= 0) {
-                        return new List<Item>(result);
-                    }
-
-                    if (repeat) {
-                        i--;
+                    if(amount <= 0) {
+                        return GroupItems(result);
                     }
                 }
             }
-            else {
-                List<Item> result = new List<Item>();
-                foreach (var slot in generalItemSlots) {
-                    if (slot.baseItem == null || slot.baseItem.name != itemName) {
+
+            return GroupItems(result);
+        }
+
+        private List<Item> GroupItems(List<Item> items) {
+            for (int i = 0; i < items.Count - 1; i++) {
+                if (items[i].reachedMaxStack) {
+                    continue;
+                }
+
+                for (int j = i+1; j < items.Count; j++) {
+                    if (items[j].reachedMaxStack) {
                         continue;
                     }
 
-                    result.Add(slot.GetItem(itemName));
-                    if (result.Count >= amount) {
-                        return result;
+                    if (items[i].CombineItem(items[j])){
+                        items.RemoveAt(j);
+                        j--;
+                    }
+
+                    if (items[i].reachedMaxStack) {
+                        break;
                     }
                 }
-
-                return result;
             }
 
-            return null;
+            return items;
         }
 
         public bool HasItem(string itemName, int amount = 1) {
             bool isStackable = ItemDatabase.IsItemStackable(itemName);
             int totalAmount = 0;
-            foreach (var slot in generalItemSlots) {
-                if (slot.baseItem == null || slot.baseItem.name != itemName) {
+
+            foreach(var group in itemSlotGroups) {
+                foreach (var slot in group.slots) {
+                    if (slot.item == null || slot.item.name != itemName) {
+                        continue;
+                    }
+                    if (isStackable) {
+                        totalAmount += slot.item.data.quantity;
+                    }
+                    else {
+                        totalAmount++;
+                    }
+                    if (totalAmount >= amount) {
+                        return true;
+                    }
+                }
+            }
+
+
+            foreach (var slot in itemSlots) {
+                if (slot.item == null || slot.item.name != itemName) {
                     continue;
                 }
                 if (isStackable) {
-                    totalAmount += slot.baseItem.data.quantity;
+                    totalAmount += slot.item.data.quantity;
                 }
                 else {
                     totalAmount++;
@@ -226,8 +246,32 @@ namespace Dk_Utils.Inventory
         }
 
         public void Initialize() {
-            foreach (var item in generalItemSlots) {
+            foreach(var slotGroup in itemSlotGroups) {
+                slotGroup.Initialize();
+            }
+
+            foreach (var item in itemSlots) {
                 item.Initialize();
+            }
+        }
+
+        public GameObject DropItem(string itemName, int amount) {
+            if (ItemDatabase.IsItemDroppable(itemName)) {
+                var items = GetItems(itemName, amount);
+                if (items != null) {
+                    GameObject go = null;
+                    foreach (var item in items) {
+                        go = item.Drop(target.position);
+                    }
+                    return go;
+                }
+                else {
+                    return null;
+                }
+            }
+            else {
+                Debug.LogWarning($"Item {itemName} is not droppable.");
+                return null;
             }
         }
 
@@ -254,7 +298,7 @@ namespace Dk_Utils.Inventory
                     continue;
                 }
 
-                if(items[i].IsEmpty()) {
+                if(items[i].isEmpty) {
                     Debug.LogWarning($"Item {items[i].name} is empty and will be skipped.");
                     continue;
                 }
@@ -276,7 +320,7 @@ namespace Dk_Utils.Inventory
                         itemsByName[items[i].name][j].CombineItem(items[i]);
                     }
                 }
-                if (!items[i].IsEmpty()) {
+                if (!items[i].isEmpty) {
                     itemsByName[items[i].name].Add(items[i]);
                 }
 
@@ -292,14 +336,63 @@ namespace Dk_Utils.Inventory
             }
         }
 
-        public Item PickUpItem(string itemName, int amount = 1) {
-            if (string.IsNullOrEmpty(itemName)) {
-                Debug.LogError("Item name is null or empty");
-                return null;
+        public void PickUpItem(IItemManager source, string itemName, int amount = 1) {
+            if (source == null) {
+                return;
             }
 
-            return activeSource?.GetItem(itemName, amount);
+            if (string.IsNullOrEmpty(itemName)) {
+                Debug.LogError("Item name is null or empty");
+                return;
+            }
 
+            var items = source.GetItems(itemName, amount);
+            AddItems(items);
+            source.AddItems(items);
+        }
+
+        public void PickUpItems(IItemManager source, List<Item> items) {
+            if (source == null) {
+                return;
+            }
+
+            foreach (var item in items) {
+                if (item == null || item.isEmpty) {
+                    continue;
+                }
+
+                var newItem = source.GetItemById(item.data.ID, item.data.quantity);
+                if (!AddItem(newItem)) {
+                    source.AddItem(newItem);
+                }
+            }
+        }
+
+        public virtual void UpdateData() {
+            foreach (var item in itemSlots) {
+                item.UpdateData();
+            }
+            foreach(var group in itemSlotGroups) {
+                group.UpdateData();
+            }
+        }
+
+        public Inventory Clone() {
+            var inventory = Instantiate(this);
+            inventory.UpdateData();
+            inventory.Initialize();
+            return inventory;
+        }
+
+
+        public ItemSlotGroup GetItemSlotGroup(string slotGroupName) {
+            for (int i = 0; i < itemSlotGroups.Count; i++) {
+                if (itemSlotGroups[i].name == slotGroupName) {
+                    return itemSlotGroups[i];
+                }
+            }
+
+            return null;
         }
     }
 }

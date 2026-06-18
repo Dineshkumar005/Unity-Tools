@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.UIElements;
 
-namespace Dk_Utils.EditorTool
+namespace Dk_Utils.EditorTools
 {
     public static class EditorExtension 
     {

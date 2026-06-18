@@ -1,4 +1,3 @@
-using Dk_Utils.EditorTool;
 using Dk_Utils.EditorTools;
 using System;
 using System.Collections.Generic;
@@ -38,7 +37,7 @@ namespace Dk_Utils.StateMachine.Editor {
         private List<Type> serviceTypes;
 
         public void Initialize(ListView scrollView) {
-            serviceTypes = GetStates();
+            serviceTypes = GetServices();
             this.view = scrollView;
 
             InitializeUI();
@@ -118,9 +117,9 @@ namespace Dk_Utils.StateMachine.Editor {
         #endregion
 
 
-        #region editor
+        #region state definition editor
 
-        public void DrawDefault(SerializedProperty property, StateMachine stateMachine) {
+        public void DrawDefaultView(SerializedProperty property) {
             this.property = property;
             //this.stateMachine = stateMachine;
 
@@ -177,6 +176,7 @@ namespace Dk_Utils.StateMachine.Editor {
             label.name = "ItemName";
             label.style.flexGrow = 1;
             label.style.flexShrink = 1;
+            label.enableRichText = true;
             item.Add(label);
 
             var toggle = new Toggle();
@@ -195,25 +195,50 @@ namespace Dk_Utils.StateMachine.Editor {
         private void BindItem(VisualElement element, int index) {
             var serviceProperty = this.property.GetArrayElementAtIndex(index);
 
-            var serviceObject = new SerializedObject(serviceProperty.objectReferenceValue);
-
             var nameField = element.Q<Label>("ItemName");
-            nameField.text = (serviceProperty.objectReferenceValue as ScriptableObject).name;
-
-            element.userData = serviceObject;
-
             var enableToggle = element.Q<Toggle>("Enable");
-            var enabledProp = serviceObject.FindProperty(nameof(Service.enabled));
-            enableToggle.BindProperty(enabledProp);
-
             var editButton = element.Q<Button>("Edit");
-            EventCallback<ClickEvent> editCallback = e => {
-                OnRequestEdit?.Invoke(serviceProperty);
-            };
 
-            editButton.userData = editCallback;
-            editButton.RegisterCallback<ClickEvent>(editCallback);
+            var service = serviceProperty.objectReferenceValue;
+            if(service == null) {
+                nameField.text = "<color=red>Not Found</color>";
 
+                editButton.style.display = DisplayStyle.None;
+                enableToggle.style.display = DisplayStyle.None;
+            }
+            else {
+                var serviceObject = new SerializedObject(service);
+                element.userData = serviceObject;
+
+                string name = (serviceProperty.objectReferenceValue as ScriptableObject).name;
+                if (AssetDatabase.IsMainAsset(serviceProperty.objectReferenceValue)) {
+                    name += $" <color=#888888>({AssetDatabase.GetAssetPath(serviceProperty.objectReferenceValue)})</color>";
+
+                    EventCallback<ClickEvent> clickEvent = e => {
+                        if (e.clickCount == 2) {
+                            EditorGUIUtility.PingObject(serviceProperty.objectReferenceValue);
+                        }
+                    };
+
+                    nameField.RegisterCallback(clickEvent);
+                    nameField.userData = clickEvent;
+                }
+                nameField.text = name;
+
+                // toggle
+                enableToggle.style.display = DisplayStyle.Flex;
+                var enabledProp = serviceObject.FindProperty(nameof(Service.enabled));
+                enableToggle.BindProperty(enabledProp);
+
+                // edit
+                editButton.style.display = DisplayStyle.Flex;
+                EventCallback<ClickEvent> editCallback = e => {
+                    OnRequestEdit?.Invoke(serviceProperty);
+                };
+
+                editButton.userData = editCallback;
+                editButton.RegisterCallback<ClickEvent>(editCallback);
+            }
 
             var removeButton = element.Q<Button>("Remove");
             EventCallback<ClickEvent> removeCallback = e => {
@@ -238,6 +263,10 @@ namespace Dk_Utils.StateMachine.Editor {
 
         private void UnbindItem(VisualElement element, int index) {
             var nameField = element.Q<Label>("ItemName");
+            if (nameField.userData is EventCallback<ClickEvent> clickEvent) {
+                nameField.UnregisterCallback(clickEvent);
+                nameField.userData = null;
+            }
             nameField.text = string.Empty;
 
             var enableToggle = element.Q<Toggle>("Enable");
@@ -269,16 +298,16 @@ namespace Dk_Utils.StateMachine.Editor {
 
         private void OnAdd(ClickEvent e) {
             var customPickerWindow = CustomPickerWindow.GetInstance();
-            foreach (var sevice in serviceTypes) {
+            foreach (var type in serviceTypes) {
                 customPickerWindow.AddItem(
-                    ObjectNames.NicifyVariableName(sevice.Name),
+                    ObjectNames.NicifyVariableName(type.Name),
                     () => {
                         var so = property.serializedObject;
                         var target = so.targetObject;
 
                         Undo.RegisterCompleteObjectUndo(target, "Add Service");
 
-                        var obj = ScriptableObject.CreateInstance(sevice) as Service;
+                        var obj = ScriptableObject.CreateInstance(type) as Service;
                         obj.name = ObjectNames.NicifyVariableName(obj.GetType().Name);
 
                         Undo.RegisterCreatedObjectUndo(obj, "Create Service");
@@ -293,8 +322,36 @@ namespace Dk_Utils.StateMachine.Editor {
                         OnRequestEdit?.Invoke(targetProp);
 
                         //AssetDatabase.SaveAssets();
-
                     }
+                );
+            }
+
+            var assets = GetAllAssetsOfType<Service>();
+            foreach (var asset in assets) {
+                if (asset == property.serializedObject.targetObject || !AssetDatabase.IsMainAsset(asset)) {
+                    continue;
+                }
+
+                var path = AssetDatabase.GetAssetPath(asset);
+                customPickerWindow.AddItem(
+                    $"{asset.name} <color=#888888>({path})</color>",
+                    () => {
+                        var so = property.serializedObject;
+                        var target = so.targetObject;
+
+                        Undo.RegisterCompleteObjectUndo(target, "Add Service");
+
+                        int index = property.arraySize;
+                        property.InsertArrayElementAtIndex(index);
+                        var targetProp = property.GetArrayElementAtIndex(index);
+                        targetProp.objectReferenceValue = asset;
+
+
+                        so.ApplyModifiedProperties();
+                        OnRequestEdit?.Invoke(targetProp);
+
+                    },
+                    icon: EditorGUIUtility.ObjectContent(null, asset.GetType()).image as Texture2D
                 );
             }
 
@@ -305,7 +362,7 @@ namespace Dk_Utils.StateMachine.Editor {
             position.width = 200;
             position.height = 180;
 
-            customPickerWindow.Show(position, "Select State");
+            customPickerWindow.Show(position, "Select Service");
         }
 
         private void OnRemove(int index) {
@@ -316,17 +373,23 @@ namespace Dk_Utils.StateMachine.Editor {
             var so = property.GetArrayElementAtIndex(index).objectReferenceValue;
 
             var serializedObject = property.serializedObject;
-            Undo.RegisterCompleteObjectUndo(serializedObject.targetObject, "Remove State");
+            Undo.RegisterCompleteObjectUndo(serializedObject.targetObject, "Remove Service");
 
             property.DeleteArrayElementAtIndex(index);
-            Undo.DestroyObjectImmediate(so);
+
+            if (so != null) {
+                if (!AssetDatabase.IsMainAsset(so)) {
+                    Undo.DestroyObjectImmediate(so);
+                }
+            }
+
 
             serializedObject.ApplyModifiedProperties();
             //AssetDatabase.SaveAssets();
 
         }
 
-        private List<Type> GetStates() {
+        private List<Type> GetServices() {
             return AppDomain.CurrentDomain.GetAssemblies()
                 .SelectMany(assembly => assembly.GetTypes())
                 .Where(t => !t.IsAbstract && !t.IsInterface && typeof(Service).IsAssignableFrom(t))
@@ -347,24 +410,38 @@ namespace Dk_Utils.StateMachine.Editor {
             view.onRemove = null;
         }
 
+        public static List<T> GetAllAssetsOfType<T>() where T : UnityEngine.Object {
+            var guids = AssetDatabase.FindAssets($"t:{typeof(T).Name}");
+            var results = new List<T>();
+
+            foreach (var guid in guids) {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                var asset = AssetDatabase.LoadAssetAtPath<T>(path);
+                if (asset != null)
+                    results.Add(asset);
+            }
+
+            return results;
+        }
+
         #endregion
 
-        #region runtime debugging
-        public void DrawRuntimeDebuggingView(SerializedProperty property, RuntimeStateMachine runtimeStateMachine) {
+        #region state machine debugging
+        public void DrawDebuggingView(SerializedProperty property) {
             //this.runtimeStateMachine = runtimeStateMachine;
             this.property = property;
 
             view.makeHeader = MakeHeader;
             view.makeItem = MakeItem;
-            view.bindItem = RuntimeBindItem;
-            view.unbindItem = RuntimeUnbindItem;
+            view.bindItem = BindServiceRuntime;
+            view.unbindItem = UnbindServiceRuntime;
 
             EnableAdd(false);
             view.BindProperty(property);
             view.Rebuild();
         }
 
-        private void RuntimeBindItem(VisualElement element, int index) {
+        private void BindServiceRuntime(VisualElement element, int index) {
             var baseProp = property.GetArrayElementAtIndex(index);
             var serializedObject = new SerializedObject(property.GetArrayElementAtIndex(index).objectReferenceValue);
 
@@ -397,13 +474,13 @@ namespace Dk_Utils.StateMachine.Editor {
 
 
         private void UpdateEnabledRuntime(SerializedProperty serviceProperty, bool enable) {
-            if (serviceProperty.serializedObject.targetObject is Service runtimeState) {
-                runtimeState.SetEnabled(enable);
+            if (serviceProperty.serializedObject.targetObject is Service service) {
+                service.SetEnabled(enable);
             }
         }
 
-        private void RuntimeUnbindItem(VisualElement element, int index) {
-            var runtimeStateProperty = property.GetArrayElementAtIndex(index);
+        private void UnbindServiceRuntime(VisualElement element, int index) {
+            var runtimeServiceProperty = property.GetArrayElementAtIndex(index);
             element.userData = null;
 
             var nameField = element.Q<Label>("ItemName");

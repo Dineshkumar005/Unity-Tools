@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+
+//using System.Linq;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -17,13 +19,47 @@ namespace Dk_Utils.SceneManagement
 
         public Task<bool> task { get; private set; }
 
-        public float TotalProgress => loadingScenes.Count == 0
-            ? 1f
-            : loadingScenes.Average(o => o.loadOperation?.progress ?? (o.IsActive() ? 1f : 0f));
+        public float TotalProgress {
+            get {
+                if (loadingScenes.Count == 0) return 1f;
 
-        public bool AllDone => loadingScenes.All(o => o.IsActive());
+                float sum = 0f;
+                for (int i = 0; i < loadingScenes.Count; i++) {
+                    var o = loadingScenes[i];
 
-        public bool AnyFailed => loadingScenes.Any(s => s.loadOperation.isFailed);
+                    float progressValue = 0f;
+                    if (o.loadOperation != null) {
+                        progressValue = o.loadOperation.progress;
+                    }
+                    else {
+                        progressValue = o.IsActive() ? 1f : 0f;
+                    }
+
+                    sum += progressValue;
+                }
+                return sum / loadingScenes.Count;
+            }
+        }
+
+        public bool AllDone {
+            get {
+                for (int i = 0; i < loadingScenes.Count; i++) {
+                    if (!loadingScenes[i].IsActive()) return false;
+                }
+                return true;
+            }
+        }
+
+        public bool AnyFailed {
+            get {
+                for (int i = 0; i < loadingScenes.Count; i++) {
+                    if (loadingScenes[i].loadOperation != null && loadingScenes[i].loadOperation.isFailed) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+        }
 
         public bool isAborted { get; private set; } = false;
 
@@ -33,8 +69,15 @@ namespace Dk_Utils.SceneManagement
             {
                 if (AnyFailed) return LoadOperationState.Failed;
                 if (AllDone) return LoadOperationState.Completed;
-                if (loadingScenes.All(s => s.state == SceneState.Loaded || s.state == SceneState.Active)) return LoadOperationState.WaitingForActivation;
-                return LoadOperationState.Loading;
+
+                for (int i = 0; i < loadingScenes.Count; i++) {
+                    var s = loadingScenes[i];
+                    if (s.state != SceneState.Loaded && s.state != SceneState.Active) {
+                        return LoadOperationState.Loading;
+                    }
+                }
+
+                return LoadOperationState.WaitingForActivation;
             }
         }
 
@@ -89,7 +132,14 @@ namespace Dk_Utils.SceneManagement
             }
 
 
-            bool requiresPostLoading = loadingScenes.Any(s => s.requiresPostLoading);
+            bool requiresPostLoading = false;
+            foreach (var scene in loadingScenes) {
+                if (scene.requiresPostLoading) {
+                    requiresPostLoading = true;
+                    break;
+                }
+            }
+
             bool preloadCompleted = false;
             SceneLoadHandle postLoadHandle = null;
 

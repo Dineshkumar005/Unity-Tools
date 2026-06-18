@@ -4,12 +4,12 @@ using UnityEngine;
 namespace Dk_Utils.StateMachine {
     public class TransitionManager {
         public StateTransition CurrentTransition;
-        public RuntimeStateMachine StateMachine;
+        public StateMachine StateMachine;
 
         public Action<StateTransition> OnTransitionStart;
         public Action<StateTransition> OnTransitionEnd;
 
-        public TransitionManager(RuntimeStateMachine runtimeStateMachine) {
+        public TransitionManager(StateMachine runtimeStateMachine) {
             StateMachine = runtimeStateMachine;
         }
 
@@ -88,7 +88,7 @@ namespace Dk_Utils.StateMachine {
             return transition.To?.CanEnter(transition) ?? true;
         }
 
-        public virtual bool RequestExit(RuntimeState state) {
+        public virtual bool RequestExit(State state) {
             if(state == null || state != StateMachine.CurrentState || state.Status == Status.Inactive) {
                 return false;
             }
@@ -99,6 +99,11 @@ namespace Dk_Utils.StateMachine {
 
             if (CurrentTransition?.From == state) {
                 return false;
+            }
+
+            if(CurrentTransition?.To == state) {
+                CurrentTransition.BreakTransition();
+                return true;
             }
 
             /*
@@ -117,25 +122,30 @@ namespace Dk_Utils.StateMachine {
             if (state.CanExit()) {
                 state.SetStatus(Status.Exit);
 
-                RuntimeState nextState = StateMachine.GetNextState();
+                State nextState = StateMachine.GetNextState();
                 if(nextState != null) {
+                    state.SetStatus(status);
                     StartTransition(nextState.GetDefaultTransition(state));
                     return true;
                 }
+            }
+
+            if (StateMachine.RequestExit()) {
+                return true;
             }
 
             state.SetStatus(status);
             return false;
         }
 
-        public virtual bool CanTransitionTo(StateTransition transition) {
+        public virtual bool CanTransitionTo(StateTransition transition, bool checkParentStateMachine = true) {
             if (transition == null) {
                 return false;
             }
 
             // FSM inactive ? bubble upward
-            if (StateMachine.Status == Status.Inactive) {
-                var parent = StateMachine.runtimeStateMachine;
+            if (StateMachine.Status == Status.Inactive && checkParentStateMachine) {
+                var parent = StateMachine.StateMachine;
                 if (parent == null ||
                     !parent.TransitionManager.CanTransitionTo(
                         StateMachine.GetDefaultTransition(transition.From))) {

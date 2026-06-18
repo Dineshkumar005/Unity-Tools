@@ -1,4 +1,3 @@
-using Dk_Utils.EditorTool;
 using Dk_Utils.EditorTools;
 using System;
 using System.Collections.Generic;
@@ -92,20 +91,25 @@ namespace Dk_Utils.StateMachine.Editor {
             propertyPath = targetProperty.propertyPath;
             ClearInspector();
 
-            if (obj is State) {
+            if(obj is ContextProvider) {
+                DrawContextProviderInspector();
+            } else if (obj is StateDefinition) {
+                DrawStateDefinitionInspector();
+            }
+            else if (obj is State) {
                 DrawStateInspector();
-            } else if (obj is RuntimeState) {
-                DrawRuntimeStateInspector();
-            } else if(obj is Service) {
+            }
+            else if (obj is Service) {
                 DrawServiceInspector();
             }
         }
 
         public void ClearInspector() {
             StopTracking();
+            ClearContextProviderInspector();
             ClearServiceInspector();
+            ClearStateDefinitionInspector();
             ClearStateInspector();
-            ClearRuntimeStateInspector();
             HideHeader();
             HideVariables();
             HideBehaviors();
@@ -114,7 +118,7 @@ namespace Dk_Utils.StateMachine.Editor {
         }
 
 
-        private void DrawStateInspector() {
+        private void DrawStateDefinitionInspector() {
             ShowHeader((targetProperty.objectReferenceValue as ScriptableObject).name);
 
             var serializedObject = new SerializedObject(targetProperty.objectReferenceValue);
@@ -146,14 +150,18 @@ namespace Dk_Utils.StateMachine.Editor {
             }
         }
 
-        private void ClearStateInspector() {
+        private void ClearStateDefinitionInspector() {
 
         }
 
-        private void DrawRuntimeStateInspector() {
-            var def = targetProperty.FindPropertyRelative(nameof(RuntimeState.definition)).boxedValue as ScriptableObject;
+        private void DrawStateInspector() {
+            var def = targetProperty.FindPropertyRelative(nameof(State.definition)).boxedValue as ScriptableObject;
 
             ShowHeader((def as ScriptableObject).name);
+
+            if(targetProperty.boxedValue is StateMachine stateMachine) {
+                AddSMDebugOption(stateMachine);
+            }
 
             var serializedObject = new SerializedObject(def);
             DrawAllProperties(serializedObject, body);
@@ -161,7 +169,7 @@ namespace Dk_Utils.StateMachine.Editor {
             ShowBehaviors();
         }
 
-        public void ClearRuntimeStateInspector() {
+        public void ClearStateInspector() {
 
         }
 
@@ -173,8 +181,20 @@ namespace Dk_Utils.StateMachine.Editor {
 
             ShowVariables();
         }
-
         private void ClearServiceInspector() {
+
+        }
+
+        private void DrawContextProviderInspector() {
+            ShowHeader((targetProperty.objectReferenceValue as ScriptableObject).name);
+
+            var serializedObject = new SerializedObject(targetProperty.objectReferenceValue);
+            DrawAllProperties(serializedObject, body);
+
+            ShowVariables();
+        }
+
+        private void ClearContextProviderInspector() {
 
         }
 
@@ -216,8 +236,8 @@ namespace Dk_Utils.StateMachine.Editor {
                 }
             };
 
-            var modifierProp = targetProperty.FindPropertyRelative(nameof(RuntimeState.modifier));
-            var overrideModifierProp = targetProperty.FindPropertyRelative(nameof(RuntimeState.overrideModifier));
+            var modifierProp = targetProperty.FindPropertyRelative(nameof(State.modifier));
+            var overrideModifierProp = targetProperty.FindPropertyRelative(nameof(State.overrideModifier));
 
             modifierLabelTracker.AddTracker(modifierProp, OnModifierChange);
             overriderModifierLabelTracker.AddTracker(overrideModifierProp, OnOverrideModifierChange);
@@ -245,7 +265,7 @@ namespace Dk_Utils.StateMachine.Editor {
             var behaviorContainer = root.Q<VisualElement>("Behavior");
             behaviorContainer.style.display = DisplayStyle.Flex;
 
-            var behaviorsProp = targetProperty.FindPropertyRelative(nameof(RuntimeState.behaviors));
+            var behaviorsProp = targetProperty.FindPropertyRelative(nameof(State.behaviors));
 
             var listView = behaviorContainer.Q<ListView>("BehaviorList");
             listView.BindProperty(behaviorsProp);
@@ -280,6 +300,18 @@ namespace Dk_Utils.StateMachine.Editor {
         private void ClearAll() {
             body.Clear();
         }
+
+        private void AddSMDebugOption(StateMachine stateMachine) {
+            var button = new Button();
+            button.text = "Open Debugger";
+
+            button.RegisterCallback<ClickEvent>(e => {
+                StateMachineEditorWindow.Open(stateMachine);
+            });
+
+            body.Add(button);
+        }
+
 
 
         private void DrawAllProperties(SerializedObject serializedObject, VisualElement root) {
@@ -440,7 +472,7 @@ namespace Dk_Utils.StateMachine.Editor {
                 res.Add((field, variable));
             }
 
-            if(obj is State state) {
+            if(obj is StateDefinition state) {
                 res.AddRange(GetBlackboardVariables(state.GetStateModifier()));
 
                 foreach(var behavior in state.GetStateBehaviors()) {

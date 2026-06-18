@@ -1,4 +1,3 @@
-using Dk_Utils.EditorTool;
 using Dk_Utils.EditorTools;
 using System;
 using System.Buffers;
@@ -124,7 +123,7 @@ namespace Dk_Utils.StateMachine.Editor {
 
         #region editor
 
-        public void DrawDefault(SerializedProperty property, StateMachine stateMachine) {
+        public void DrawDefaultView(SerializedProperty property) {
             this.property = property;
             //this.stateMachine = stateMachine;
 
@@ -200,35 +199,66 @@ namespace Dk_Utils.StateMachine.Editor {
             var stateProperty = this.property.GetArrayElementAtIndex(index);
 
             var nameField = element.Q<Label>("ItemName");
-            nameField.text = (stateProperty.objectReferenceValue as ScriptableObject).name;
-
-            var stateObj = new SerializedObject(stateProperty.objectReferenceValue);
-            element.userData = stateObj;
-
             var enableToggle = element.Q<Toggle>("Enable");
-            var enabledProp = stateObj.FindProperty(nameof(State.Config)).FindPropertyRelative(nameof(StateConfig.enabled));
-
-            EventCallback<ChangeEvent<bool>> enableCallback = e => UpdateEnabled(enabledProp, e.newValue);
-
-            enableToggle.SetValueWithoutNotify(enabledProp.boolValue);
-
-            var enableTracker = new VisualElement();
-            enableTracker.name = "Tracker";
-            enableTracker.TrackPropertyValue(enabledProp, _ => UpdateEnabledToggleFromProperty(enableToggle, enabledProp));
-            enableTracker.style.display = DisplayStyle.None;
-            enableToggle.Add(enableTracker);
-
-            enableToggle.RegisterValueChangedCallback(enableCallback);
-            enableToggle.userData = enableCallback;
-
             var editButton = element.Q<Button>("Edit");
-            EventCallback<ClickEvent> editCallback = e => {
-                OnRequestEdit?.Invoke(stateProperty);
-            };
 
-            editButton.userData = editCallback;
-            editButton.RegisterCallback<ClickEvent>(editCallback);
+            var stateDef = stateProperty.objectReferenceValue;
 
+            if(stateDef == null) {
+                nameField.text = "<color=red>Not Found</color>";
+
+                editButton.style.display = DisplayStyle.None;
+                enableToggle.style.display = DisplayStyle.None;
+            }
+            else {
+                var stateObj = new SerializedObject(stateProperty.objectReferenceValue);
+                element.userData = stateObj;
+
+                string name = (stateProperty.objectReferenceValue as ScriptableObject).name;
+                if (AssetDatabase.IsMainAsset(stateProperty.objectReferenceValue)) {
+                    name += $"<color=#888888>({AssetDatabase.GetAssetPath(stateProperty.objectReferenceValue)})</color>";
+
+                    EventCallback<ClickEvent> clickEvent = e => {
+                        if (e.clickCount == 2) {
+                            EditorGUIUtility.PingObject(stateProperty.objectReferenceValue);
+                        }
+                    };
+
+                    nameField.RegisterCallback(clickEvent);
+                    nameField.userData = clickEvent;
+                }
+
+                nameField.text = name;
+
+
+                // toggle
+                enableToggle.style.display = DisplayStyle.Flex;
+
+                var enabledProp = stateObj.FindProperty(nameof(StateDefinition.Config)).FindPropertyRelative(nameof(StateConfig.enabled));
+                EventCallback<ChangeEvent<bool>> enableCallback = e => {
+                    UpdateEnabled(enabledProp, e.newValue);
+                };
+                enableToggle.SetValueWithoutNotify(enabledProp.boolValue);
+
+                var enableTracker = new VisualElement();
+                enableTracker.name = "Tracker";
+                enableTracker.TrackPropertyValue(enabledProp, _ => UpdateEnabledToggleFromProperty(enableToggle, enabledProp));
+                enableTracker.style.display = DisplayStyle.None;
+                enableToggle.Add(enableTracker);
+
+                enableToggle.RegisterValueChangedCallback(enableCallback);
+                enableToggle.userData = enableCallback;
+
+                //edit
+                editButton.style.display = DisplayStyle.Flex;
+
+                EventCallback<ClickEvent> editCallback = e => {
+                    OnRequestEdit?.Invoke(stateProperty);
+                };
+
+                editButton.userData = editCallback;
+                editButton.RegisterCallback<ClickEvent>(editCallback);
+            }
 
             var removeButton = element.Q<Button>("Remove");
             EventCallback<ClickEvent> removeCallback = e => {
@@ -255,6 +285,10 @@ namespace Dk_Utils.StateMachine.Editor {
 
         private void UnbindItem(VisualElement element, int index) {
             var nameField = element.Q<Label>("ItemName");
+            if (nameField.userData is EventCallback<ClickEvent> clickEvent) {
+                nameField.UnregisterCallback(clickEvent);
+                nameField.userData = null;
+            }
             nameField.text = string.Empty;
 
             var enableToggle = element.Q<Toggle>("Enable");
@@ -300,20 +334,21 @@ namespace Dk_Utils.StateMachine.Editor {
 
         private void OnAdd(ClickEvent e) {
             var customPickerWindow = CustomPickerWindow.GetInstance();
-            foreach (var state in stateTypes) {
-                if(state == typeof(StateMachine)) {
+            
+            foreach (var type in stateTypes) {
+                if(type == typeof(StateMachineDefinition)) {
                     continue;
                 }
 
                 customPickerWindow.AddItem(
-                    ObjectNames.NicifyVariableName(state.Name),
+                    ObjectNames.NicifyVariableName(type.Name),
                     () => {
                         var so = property.serializedObject;
                         var target = so.targetObject;
 
                         Undo.RegisterCompleteObjectUndo(target, "Add State");
 
-                        var obj = ScriptableObject.CreateInstance(state) as State;
+                        var obj = ScriptableObject.CreateInstance(type) as StateDefinition;
                         obj.name = ObjectNames.NicifyVariableName(obj.GetType().Name);
 
                         Undo.RegisterCreatedObjectUndo(obj, "Create State");
@@ -324,19 +359,17 @@ namespace Dk_Utils.StateMachine.Editor {
                         var targetProp = property.GetArrayElementAtIndex(property.arraySize - 1);
                         targetProp.objectReferenceValue = obj;
 
-
-
                         so.ApplyModifiedProperties();
                         OnRequestEdit?.Invoke(targetProp);
+
                         //AssetDatabase.SaveAssets();
-                    },
-                    path: "State"
+                    }
                 );
             }
 
-            var assets = GetAllAssetsOfType<StateMachine>();
+            var assets = GetAllAssetsOfType<StateDefinition>();
             foreach (var asset in assets) {
-                if(asset == property.serializedObject.targetObject) {
+                if (asset == property.serializedObject.targetObject || !AssetDatabase.IsMainAsset(asset)) {
                     continue;
                 }
 
@@ -359,7 +392,6 @@ namespace Dk_Utils.StateMachine.Editor {
                         OnRequestEdit?.Invoke(targetProp);
 
                     },
-                    path: "StateMachine",
                     icon: EditorGUIUtility.ObjectContent(null, asset.GetType()).image as Texture2D
                 );
             }
@@ -383,13 +415,16 @@ namespace Dk_Utils.StateMachine.Editor {
             var serializedObject = property.serializedObject;
             var target = serializedObject.targetObject;
 
+
             Undo.RegisterCompleteObjectUndo(target, "Remove State");
 
             var so = property.GetArrayElementAtIndex(index).objectReferenceValue;
             property.DeleteArrayElementAtIndex(index);
 
-            if (so is not StateMachine) {
-                Undo.DestroyObjectImmediate(so);
+            if(so != null) {
+                if (!AssetDatabase.IsMainAsset(so)) {
+                    Undo.DestroyObjectImmediate(so);
+                }
             }
 
             serializedObject.ApplyModifiedProperties();
@@ -400,7 +435,7 @@ namespace Dk_Utils.StateMachine.Editor {
         private List<Type> GetStates() {
             return AppDomain.CurrentDomain.GetAssemblies()
                 .SelectMany(assembly => assembly.GetTypes())
-                .Where(t => !t.IsAbstract && !t.IsInterface && typeof(State).IsAssignableFrom(t))
+                .Where(t => !t.IsAbstract && !t.IsInterface && typeof(StateDefinition).IsAssignableFrom(t))
                 .ToList();
         }
 
@@ -421,7 +456,7 @@ namespace Dk_Utils.StateMachine.Editor {
         #endregion
 
         #region runtime debugging
-        public void DrawRuntimeDebuggingView(SerializedProperty property, RuntimeStateMachine runtimeStateMachine) {
+        public void DrawDebuggingView(SerializedProperty property) {
             //this.runtimeStateMachine = runtimeStateMachine;
             this.property = property;
 
@@ -440,10 +475,10 @@ namespace Dk_Utils.StateMachine.Editor {
             element.userData = runtimeStateProperty;
 
             var nameField = element.Q<Label>("ItemName");
-            nameField.text = (runtimeStateProperty.FindPropertyRelative(nameof(RuntimeState.definition)).boxedValue as ScriptableObject).name;
+            nameField.text = (runtimeStateProperty.FindPropertyRelative(nameof(State.definition)).boxedValue as ScriptableObject).name;
 
             var enableToggle = element.Q<Toggle>("Enable");
-            var enabledProp = runtimeStateProperty.FindPropertyRelative($"<{nameof(RuntimeState.enabled)}>k__BackingField");
+            var enabledProp = runtimeStateProperty.FindPropertyRelative($"<{nameof(State.enabled)}>k__BackingField");
 
             EventCallback<ChangeEvent<bool>> enableCallback = e => UpdateEnabledRuntime(runtimeStateProperty, e.newValue);
             enableToggle.SetValueWithoutNotify(enabledProp.boolValue);
@@ -453,7 +488,7 @@ namespace Dk_Utils.StateMachine.Editor {
             enableToggle.userData = enableCallback;
 
             var item = element.Q<VisualElement>("Item");
-            var statusProperty = runtimeStateProperty.FindPropertyRelative($"<{nameof(RuntimeState.Status)}>k__BackingField");
+            var statusProperty = runtimeStateProperty.FindPropertyRelative($"<{nameof(State.Status)}>k__BackingField");
 
             Action<SerializedProperty> SetStatus = (statusProp) => {
                 item.EnableInClassList("active-state", statusProp.enumValueIndex == (int)Status.Running);
@@ -476,7 +511,7 @@ namespace Dk_Utils.StateMachine.Editor {
 
 
         private void UpdateEnabledRuntime(SerializedProperty runtimeStateProperty, bool enable) {
-            if (runtimeStateProperty.boxedValue is RuntimeState runtimeState) {
+            if (runtimeStateProperty.boxedValue is State runtimeState) {
                 runtimeState.SetEnabled(enable);
             }
         }

@@ -1,44 +1,67 @@
-using Dk_Utils.Events;
-using UnityEditorInternal;
+using System;
 using UnityEngine;
 
 namespace Dk_Utils.StateMachine {
     public class StateMachineRunner : MonoBehaviour {
 
-        public StateMachine StateMachine;
+        public StateMachineDefinition StateDefinition;
+        public BlackBoard blackBoard;
+        public Action<StateMachineRunner> OnStart;
 
-#if UNITY_EDITOR
+
         [SerializeReference, HideInInspector]
-#endif
-        internal RuntimeStateMachine RuntimeStateMachine;
-        private bool isStarted = false;
+        internal StateMachine StateMachine;
+
+        private bool isInitialized = false;
 
         public StateMachineCallbacks callbacks { get; private set; } = new();
 
         private void Awake() {
-            RuntimeStateMachine = StateMachine.GenerateRuntimeState(null) as RuntimeStateMachine;
-            RuntimeStateMachine.Initialize(gameObject, callbacks);
+            InitializeStateMachine();
+        }
+
+        public void InitializeStateMachine() {
+            if (isInitialized) {
+                return;
+            }
+
+            blackBoard.Initialize();
+            StateMachine = StateDefinition.GenerateState() as StateMachine;
+            StateMachine.Initialize(gameObject, callbacks, blackBoard);
+            isInitialized = true;
         }
 
         private void Start() {
-            isStarted = true;
             StartStateMachine();
         }
 
+        public StateMachine GetStateMachine() {
+            if (!isInitialized) {
+                InitializeStateMachine();
+            }
+
+            return StateMachine;
+        }
+
         private void StartStateMachine() {
-            if (RuntimeStateMachine == null) {
+            if (!isInitialized || GetStateMachine() == null) {
                 return;
             }
 
-            RuntimeStateMachine.Start(RuntimeStateMachine);
+            if(StateMachine.Status != Status.Inactive) {
+                return;
+            }
+
+            StateMachine.Start(StateMachine);
+            OnStart?.Invoke(this);
         }
 
         private void StopStateMachine() {
-            if (RuntimeStateMachine == null) {
+            if (StateMachine == null) {
                 return;
             }
 
-            RuntimeStateMachine.End(RuntimeStateMachine);
+            StateMachine.End(StateMachine);
         }
 
         private void Update() {
@@ -92,7 +115,7 @@ namespace Dk_Utils.StateMachine {
         }
 
         private void OnEnable() {
-            if(isStarted) {
+            if(isInitialized) {
                 StartStateMachine();
             }
         }
@@ -105,21 +128,21 @@ namespace Dk_Utils.StateMachine {
         #if UNITY_EDITOR
         private void OnDrawGizmos() {
 
-            if(RuntimeStateMachine == null || RuntimeStateMachine.Status != Status.Running) {
+            if(StateMachine == null || StateMachine.Status != Status.Running) {
                 return;
             }
 
-            RuntimeStateMachine.OnDrawGizmos();
+            StateMachine.OnDrawGizmos();
 
         }
 
 
         private void OnDrawGizmosSelected() {
-            if (RuntimeStateMachine == null || RuntimeStateMachine.Status != Status.Running) {
+            if (StateMachine == null || StateMachine.Status != Status.Running) {
                 return;
             }
 
-            RuntimeStateMachine.OnDrawGizmosSelected();
+            StateMachine.OnDrawGizmosSelected();
         }
         #endif
     }

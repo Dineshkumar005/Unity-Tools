@@ -1,20 +1,28 @@
-using Dk_Utils.Inputs;
+using Dk_Utils.Extensions;
+using Dk_Utils.Tools;
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 
 namespace Dk_Utils.Interactions {
 
-    [RequireComponent(typeof(LocalInputManager))]
     public class InteractionManager : MonoBehaviour {
         public LayerMask mask;
-        public InputReceiverBase<bool> input = new InputReceiverBase<bool>();
+        public Timer updateInterval = new Timer(0.1f);
 
         private Dictionary<Collider, Interactable> interactables = new();
         private Collider _collider;
 
         private bool isInitialized = false;
         private bool isEnabled = false;
+
+        public Interactable target { get; protected set; }
+        public Interactable nearby { get; protected set; }
+
+        public bool isInteracting {
+            get => target != null && target.inUse;
+        }
+
+        private List<Collider> _keyBuffer = new();
 
         private void Awake() {
             _collider = GetComponentInChildren<Collider>();
@@ -23,8 +31,8 @@ namespace Dk_Utils.Interactions {
         private void Start() {
             isInitialized = true;
 
-            LocalInputManager inputManager = GetComponent<LocalInputManager>();
-            input.bufferedInput = inputManager.GetInput<bool>(input.actionName);
+            //LocalInputManager inputManager = GetComponent<LocalInputManager>();
+            //input.bufferedInput = inputManager.GetInput<bool>(input.actionName);
 
             EnableInteractions();
         }
@@ -33,31 +41,69 @@ namespace Dk_Utils.Interactions {
             EnableInteractions();
         }
 
-        public void Interact(bool interact) {
-            if (!interact) {
-                return;
+        public bool HasInteractable() {
+            foreach(var interactable in interactables.Values) {
+                if (interactable.CanInteract(gameObject)) {
+                    return true;
+                }
             }
 
-            var target = GetClosestInteractable();
-            if(target == null) {
-                return;
+            return false;
+        }
+
+
+        public bool Interact() {
+            return Interact(nearby);
+        }
+
+        public bool Interact(GameObject target) {
+            if (target.TryGetComponent(out Interactable interactable)) {
+                return Interact(interactable);
             }
 
-            target.Interact(
+            return false;
+        }
+
+        private bool Interact(Interactable interactable) {
+            if (interactable == null) {
+                return false;
+            }
+
+            if (isInteracting) {
+                EndInteraction();
+                return false;
+            }
+
+            interactable.Interact(
                 new InteractionEventArgs {
                     Interactor = gameObject,
-                    Target = target.gameObject
+                    Target = interactable.gameObject
                 }
             );
+
+            if (!interactable.info.isPassive) {
+                return true;
+            }
+
+            target = interactable;
+            return true;
         }
+
+        public void EndInteraction() {
+            if (!isInteracting) {
+                return;
+            }
+
+            target.StopInteraction();
+            target = null;
+        }
+
 
         public void EnableInteractions() {
             if (!isInitialized || isEnabled) {
                 return;
             }
 
-            input.StartListening();
-            input.onValueChanged += Interact;
             isEnabled = true;
         }
 
@@ -67,20 +113,28 @@ namespace Dk_Utils.Interactions {
                 return;
             }
 
-            input.StopListening();
-            input.onValueChanged -= Interact;
             isEnabled = false;
         }
 
 
+        private void Update() {
+            if (updateInterval.Update(Time.deltaTime)) {
+                nearby = GetClosestInteractable(true);
+            }
+        }
 
-        private Interactable GetClosestInteractable(bool onlyInteractable = true) {
+        public Interactable GetClosestInteractable(bool includeActive = false, bool onlyInteractable = true) {
             float minDistance = float.MaxValue;
             Collider closest = null;
 
-            var keys = interactables.Keys.ToList();
+            _keyBuffer.BufferKeys(interactables);
 
-            foreach (var collider in keys) {
+
+            foreach (var collider in _keyBuffer) {
+                if (!includeActive && interactables[collider] == target) {
+                    continue;
+                }
+
                 if (!collider.gameObject.activeInHierarchy) {
                     interactables.Remove(collider);
                     continue;
@@ -105,21 +159,17 @@ namespace Dk_Utils.Interactions {
         }
 
         public void Interact(InteractionEventArgs eventArgs) {
-            var interactable  = GetClosestInteractable();
-            if (interactable == null || eventArgs == null) {
+            if (nearby == null || eventArgs == null) {
                 return;
             }
 
             if(eventArgs.Target == null) {
-                eventArgs.Target = interactable.gameObject;
+                eventArgs.Target = nearby.gameObject;
             }
 
-            interactable.Interact(eventArgs);
+            nearby.Interact(eventArgs);
             return;
         }
-
-
-
         
         private void OnTriggerEnter(Collider other) {
             AddInteractable(other);

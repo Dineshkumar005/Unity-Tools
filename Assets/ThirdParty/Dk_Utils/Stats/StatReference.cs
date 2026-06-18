@@ -2,8 +2,7 @@ using Dk_Utils.Events;
 using System;
 using UnityEngine;
 
-namespace Dk_Utils.Stats
-{
+namespace Dk_Utils.StatSystem {
     [System.Serializable]
     public class StatReference
     {
@@ -38,8 +37,22 @@ namespace Dk_Utils.Stats
         }
 
         public float value {
-            get => stat.currentValue;
-            set => stat.currentValue = value;
+            get {
+                if(stat == null) {
+                    if(initializeMode == InitializeMode.EventChannel) {
+                        Initialize();
+                    }
+                }
+                return stat?.currentValue ?? 0;
+            }
+            set {
+                if (stat == null) {
+                    if (initializeMode == InitializeMode.EventChannel) {
+                        Initialize();
+                    }
+                }
+                stat?.SetDynamicValue(value);
+            }
         }
 
         public int intValue => stat?.intValue ?? 0;

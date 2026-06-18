@@ -44,6 +44,14 @@ VisualElement > #MainList > .unity-collection-view__scroll-view {
     border-bottom-width: 1px;
     border-bottom-color: rgb(45, 45, 45);
     background-color: rgb(60, 60, 60);
+    flex-grow: 1;
+    flex-shrink: 1;
+    height: 100%;
+    min-height: 100px;
+}
+
+.clear-list .unity-list-view__scroll-view {
+    flex-grow: 1;
 }
 
 .clear-list-header {
@@ -78,29 +86,6 @@ VisualElement > #MainList > .unity-collection-view__scroll-view {
     background-color: rgb(60, 60, 60);
 }
 
-.state {
-    flex-grow: 1;
-    background-color: rgb(77, 77, 77);
-}
-
-.state-header {
-    -unity-font-style: bold;
-}
-
-.state-body {
-    flex-grow: 1;
-    flex-shrink: 1;
-    flex-direction: column;
-    align-items: stretch;
-    margin-left: 4px;
-}
-
-.state-footer {
-    flex-grow: 0;
-    flex-direction: row;
-    align-items: center;
-}
-
 .active-state {
     background-color: rgb(64, 157, 102);
 }
@@ -129,6 +114,12 @@ VisualElement > #MainList > .unity-collection-view__scroll-view {
     margin-left: 0;
 }
 
+.error-bg{
+    background-color : rgb(134, 27, 45);
+}
 
+.warning-bg{
+    background-color : rgb(151, 128, 75);
+}
 
 

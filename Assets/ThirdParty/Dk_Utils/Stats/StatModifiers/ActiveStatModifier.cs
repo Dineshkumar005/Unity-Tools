@@ -1,10 +1,8 @@
-using Dk_Utils.Tools;
 using System.Collections;
 using System.Threading.Tasks;
 using UnityEngine;
 
-namespace Dk_Utils.Stats
-{
+namespace Dk_Utils.StatSystem {
     [System.Serializable]
     public class ActiveStatModifier : StatModifier
     {
@@ -14,7 +12,7 @@ namespace Dk_Utils.Stats
 
         public ActiveStatModifier() : base(false) { }
 
-        public ActiveStatModifier(string name, string statName, StatModifierValueType valueType, StatModifierCategory category, int order, object source, float duration) : base(false) {
+        public ActiveStatModifier(string name, string statName, ValueType valueType, StatusType category, int order, object source, float duration) : base(false) {
             this.name = name;
             this.statsName = statName;
             this.valueType = valueType;
@@ -24,19 +22,22 @@ namespace Dk_Utils.Stats
             this.order = order;
         }
 
-        public ActiveStatModifier(string name, string statName, StatModifierValueType valueType, StatModifierCategory category, object source, float duration) :
+        public ActiveStatModifier(string name, string statName, ValueType valueType, StatusType category, object source, float duration) :
                     this(name, statName, valueType, category, (int)valueType, source, duration) {
         }
 
         public override void Enable() {
             active = true;
-            OnDirty?.Invoke(this);
+            SetDirty();
+
             updateTask = UpdateAsync();
         }
 
         public override void Reset() {
             active = false;
-            timeLeft = duration;
+            targetStat = null;
+            timeLeft = 0;
+
             if(updateTask != null) {
                 updateTask.Cancel();
                 updateTask = null;
@@ -45,7 +46,10 @@ namespace Dk_Utils.Stats
 
 
         public async Awaitable UpdateAsync() {
-            while (timeLeft > 0) {
+            timeLeft = duration;
+            bool isInfinite = duration == -1;
+
+            while (isInfinite || timeLeft > 0) {
                 await Awaitable.NextFrameAsync();
                 timeLeft -= Time.deltaTime;
             }
@@ -54,7 +58,7 @@ namespace Dk_Utils.Stats
 
         public override void Disable() {
             Reset();
-            OnExpired?.Invoke(this);
+            OnExpire();
         }
     }
 }

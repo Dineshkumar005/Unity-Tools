@@ -1,8 +1,9 @@
 using UnityEngine;
 using System.Collections.Generic;
-using Dk_Utils.UnityTools;
-using Unity.Properties;
 using Dk_Utils.ObjectPooling;
+using Dk_Utils.Attributes;
+using System;
+using Dk_Utils.Tools.ComponentActions;
 
 namespace Dk_Utils.Inventory
 {
@@ -10,39 +11,39 @@ namespace Dk_Utils.Inventory
     /// Item is the base class for all items.
     /// If you want use custom ItemData you can create a new class that inherits from ItemData and override the GenerateData method.
     /// </summary>
-    public abstract class Item : ScriptableObject
+    public class Item : ScriptableObject
     {
-        [Tooltip("The name of the item. This is used for the item ID and should be unique.")]
-        public ItemCategory category;
+        [field: SerializeField, ReadOnly]
+        public int ID { get; internal set; } = Guid.NewGuid().GetHashCode();
+
+        public int categoryID;
+
+        [TextArea]
         public string description;
         public Sprite icon;
-        public bool useUniqueInstance; 
-        public int groupID;
+        [Space]
         public int maxStackSize = 1;
         public GameObject prefab;
 
-
-        // for registry
-        public bool active { get; internal set; } = false;
-
-
         public bool isDroppable = false;
         public GameObject dropPrefab;
-        private GameObject dropInstance;
         public List<ComponentAction> dropActions = new List<ComponentAction>();
 
-        [HideInInspector] public bool isStackable;
+        public bool isStackable {
+            get { return maxStackSize > 1 || maxStackSize < 0; }
+        }
 
         [SerializeReference]
         public ItemData data = null;
 
-        public bool IsEmpty() {
-            if (data == null) {
-                return true;
-            }
-            else {
-                return data.quantity <= 0;
-            }
+        public event Action<Item> OnChanged;
+
+        public bool isEmpty {
+            get => data == null || data.quantity <= 0;
+        }
+
+        public bool reachedMaxStack {
+            get => data != null && data.quantity == maxStackSize;
         }
 
 
@@ -65,9 +66,10 @@ namespace Dk_Utils.Inventory
             }
 
             if (data.quantity == 0) {
-                ItemDatabase.AddPassiveItem(this);
+                ItemDatabase.ReturnItem(this);
             }
 
+            RaiseOnChangeEvent();
             return newItem;
         }
 
@@ -79,33 +81,53 @@ namespace Dk_Utils.Inventory
         /// <returns> True if the item was merged successfully, false if the item was not merged.</returns>
         public virtual bool CombineItem(Item item) {
             if (item == null) {
-                Debug.LogError("Item is null");
+                return false;
+            }
+
+            if(ID != item.ID) {
                 return false;
             }
 
             if (!item.isStackable) {
-                Debug.LogError("Item is not stackable");
                 return false;
+            }
+
+            if(maxStackSize < 0) {
+                data.quantity += item.data.quantity;
+                item.data.quantity = 0;
+                ItemDatabase.ReturnItem(item);
+
+                RaiseOnChangeEvent();
+                return true;
             }
 
             int totalQuantity = data.quantity + item.data.quantity;
             if (totalQuantity > maxStackSize) {
                 int overflow = totalQuantity - maxStackSize;
-                data.quantity = overflow;
-                item.data.quantity = maxStackSize;
+                data.quantity = maxStackSize;
+                item.data.quantity = overflow;
+
+                RaiseOnChangeEvent();
+                item.RaiseOnChangeEvent();
                 return false;
             }
             else {
                 data.quantity = 0;
                 data.quantity = totalQuantity;
 
-                ItemDatabase.AddPassiveItem(item);
+                ItemDatabase.ReturnItem(item);
+
+                RaiseOnChangeEvent();
+                item.RaiseOnChangeEvent();
                 return true;
             }
         }
 
         public virtual Item Clone() {
-            return Instantiate(this);
+            var instance = Instantiate(this);
+            instance.data = data == null ? null : GenerateData();
+            instance.name = name;
+            return instance;
         }
 
         public virtual GameObject Drop(Vector3 position) {
@@ -114,33 +136,39 @@ namespace Dk_Utils.Inventory
                 Debug.LogError("Drop prefab is null for item: " + name);
                 return null;
             }
+
+            string poolName = $"{GetType().Name}_{dropPrefabToUse.name}";
+            var dropInstance = ObjectPool.GetPooledObject(poolName, true);
             if (dropInstance == null) {
-                dropInstance = ObjectPool.GetOrCreateObjectPool(this, name, dropPrefabToUse);
-                if (dropInstance == null) {
-                    Debug.LogError("Failed to create drop instance for item: " + name);
-                    return null;
-                }
-                dropInstance.transform.SetParent(null);
-                dropInstance.transform.position = position;
-                dropInstance.transform.rotation = Quaternion.identity;
+                Debug.LogError("Failed to create drop instance for item: " + name);
+                return null;
             }
-            else {
-                dropInstance.transform.position = position;
-            }
+            dropInstance.transform.SetParent(null);
+            dropInstance.transform.position = position;
+            dropInstance.transform.rotation = Quaternion.identity;
+
+            RaiseOnChangeEvent();
             dropInstance.GetComponent<ItemHolder>().AddItem(this);
             return dropInstance;
         }
 
         public virtual ItemData GenerateData() {
-            var data = new ItemData();
-            UpdateData(data);
-            return data;
+            var generatedData = CreateDataContainer();
+            ItemDataFactory.CopyData(data, generatedData);
+            return generatedData;
         }
 
-        protected virtual void UpdateData(ItemData data) {
-            data.name = name;
-            data.useUniqueInstance = useUniqueInstance;
+        // empty data
+        public virtual ItemData CreateDataContainer() {
+            return new ItemData(ID);
         }
+
+        public virtual void Initialize(ItemData newData) {
+            data = newData ?? ItemDatabase.GetDefaultData(ID);
+        }
+
+
+        public virtual void UpdateData() { }
 
         public T GetData<T>() where T : ItemData {
             if (data is T tData) {
@@ -150,6 +178,31 @@ namespace Dk_Utils.Inventory
                 Debug.LogError("Item data is not of type " + typeof(T));
                 return null;
             }
+        }
+
+        protected virtual void RaiseOnChangeEvent() {
+            OnChanged?.Invoke(this);
+        }
+
+        public virtual void Reset() {
+#if UNITY_EDITOR
+            if (!Application.isPlaying) {
+                return;
+            }
+#endif
+            data = ItemDatabase.GetDefaultData(ID);
+            OnChanged = null;
+        }
+
+        [ContextMenu("Reset Data")]
+        public virtual void ResetData() {
+            data = CreateDataContainer();
+            Debug.Log(data.itemID);
+        }
+
+
+        private void OnValidate() {
+            data = data ?? CreateDataContainer();
         }
     }
 }

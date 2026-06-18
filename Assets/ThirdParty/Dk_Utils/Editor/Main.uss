@@ -1,12 +1,3 @@
-#GenericValue.hide-property-toggle > Foldout > #unity-content {
-    display: flex;
-    margin-left: 2px;
-}
-
-#GenericValue.hide-property-toggle > Foldout > Toggle > VisualElement {
-    height: 0;
-}
-
 .dark-bg {
     background-color: rgba(88, 88, 88, 0.32);
 }

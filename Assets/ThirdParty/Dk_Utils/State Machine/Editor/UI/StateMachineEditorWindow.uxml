@@ -8,8 +8,8 @@
             <ui:Toggle label="" toggle-on-label-click="false" name="EnableDebugging"/>
         </ui:VisualElement>
         <ui:VisualElement style="flex-grow: 1; flex-direction: row;">
-            <Dk_Utils.Editor.TwoPlaneSplitView use-First-Plane="false" reverse="false" name="PlaneContainer" enabled="true" Orientation="Horizontal" Length="50%" divider-width="3" divider-color="rgb(76, 76, 76)" style="width: 100%; height: 100%; padding-top: 5px; padding-right: 5px; padding-bottom: 5px; padding-left: 5px;"/>
-            <Dk_Utils.Editor.TwoPlaneSplitView use-First-Plane="false" reverse="false" name="SidePanel" enabled="true" Orientation="Vertical" Length="50%" divider-width="3" divider-color="rgb(76, 76, 76)" style="width: 100%; height: 100%; padding-top: 5px; padding-right: 5px; padding-bottom: 5px; padding-left: 5px;"/>
+            <Dk_Utils.EditorTools.TwoPlaneSplitView use-First-Plane="false" reverse="false" name="PlaneContainer" enabled="true" Orientation="Horizontal" Length="50%" divider-width="3" divider-color="rgb(76, 76, 76)" style="width: 100%; height: 100%; padding-top: 5px; padding-right: 5px; padding-bottom: 5px; padding-left: 5px; flex-grow: 1;"/>
+            <Dk_Utils.EditorTools.TwoPlaneSplitView use-First-Plane="false" reverse="false" name="SidePanel" enabled="true" Orientation="Vertical" Length="50%" divider-width="3" divider-color="rgb(76, 76, 76)" style="width: 100%; height: 100%; padding-top: 5px; padding-right: 5px; padding-bottom: 5px; padding-left: 5px;"/>
             <ui:VisualElement name="Blackboard"/>
             <ui:VisualElement name="Inspector" style="padding-top: 0; padding-right: 0; padding-bottom: 0; padding-left: 0; margin-top: 3px; flex-shrink: 1;">
                 <ui:VisualElement name="InspectorHeader" class="inspector-header">
@@ -39,6 +39,8 @@
                 </ui:ScrollView>
             </ui:VisualElement>
             <ui:VisualElement name="MainPanel" style="flex-grow: 1; width: 100%; height: 100%; padding-right: 3px; padding-top: 3px; padding-bottom: 3px; padding-left: 3px;">
+                <ui:ListView virtualization-method="DynamicHeight" selection-type="None" show-foldout-header="true" horizontal-scrolling="false" reorderable="true" name="ContextProviderContainer"/>
+                <ui:VisualElement style="flex-grow: 0; flex-shrink: 0; height: 2px; margin-top: 4px; margin-right: 0; margin-bottom: 4px; margin-left: 0; background-color: rgb(77, 77, 77);"/>
                 <ui:ListView virtualization-method="DynamicHeight" selection-type="None" show-foldout-header="true" horizontal-scrolling="false" reorderable="true" name="StateContainer"/>
                 <ui:VisualElement style="flex-grow: 0; flex-shrink: 0; height: 2px; margin-top: 4px; margin-right: 0; margin-bottom: 4px; margin-left: 0; background-color: rgb(77, 77, 77);"/>
                 <ui:ListView virtualization-method="DynamicHeight" selection-type="None" show-foldout-header="true" horizontal-scrolling="false" reorderable="true" name="ServiceContainer"/>

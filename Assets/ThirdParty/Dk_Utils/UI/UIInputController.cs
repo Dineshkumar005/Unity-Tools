@@ -1,6 +1,7 @@
-using Dk_Utils.EditorTool;
+using Dk_Utils.Attributes;
 using Dk_Utils.Events;
 using Dk_Utils.Inputs;
+using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
@@ -64,9 +65,11 @@ namespace Dk_Utils.UGUI
                     InputActionMapContainer actionMapContainer = context.eventData[0].EventData as InputActionMapContainer;
                     foreach (var action in actionMapContainer.actions) {
                         Debug.Log($"Action found: {action.name} in ActionMap: {actionMapContainer.name}");
-                        action.onStarted += (bi, ctx) => {
-                            Debug.Log($"Action started: {action.name}:{bi.Value}");
-                        };
+                        //action.onStarted += (bi, ctx) => {
+                        //    Debug.Log($"Action started: {action.name}:{bi.Value}");
+                        //};
+
+                        throw new NotImplementedException();
                     }
                 }
             }

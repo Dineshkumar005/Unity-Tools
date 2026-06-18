@@ -1,4 +1,5 @@
-using Dk_Utils.UnityTools;
+using Dk_Utils.Tools;
+using Dk_Utils.Tools.ComponentActions;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -8,6 +9,9 @@ namespace Dk_Utils.Inventory
     {
         public class EquipmentItemData : ItemData {
             public bool isEquipped = false;
+
+            public EquipmentItemData(int itemID) : base(itemID) {
+            }
         }
 
 
@@ -17,7 +21,16 @@ namespace Dk_Utils.Inventory
         [HideInInspector]
         public GameObject equipInstance;
 
-        public bool isEquipped = false;
+        public bool isEquipped {
+            get => GetData<EquipmentItemData>()?.isEquipped ?? false;
+            set {
+                var data = GetData<EquipmentItemData>();
+                if (data != null) {
+                    data.isEquipped = value;
+                }
+            }
+        }
+
         public List<ComponentAction> equipActions = new List<ComponentAction>();
 
         public bool CanEquip(Transform target)
@@ -38,18 +51,8 @@ namespace Dk_Utils.Inventory
             }
         }
 
-        public override ItemData GenerateData() {
-            var data = new EquipmentItemData();
-            UpdateData(data);
-            return data;
-        }
-
-        protected override void UpdateData(ItemData data) {
-            base.UpdateData(data);
-
-            if (data is EquipmentItemData equipmentItemData) {
-                equipmentItemData.isEquipped = isEquipped;
-            }
+        public override ItemData CreateDataContainer() {
+            return new EquipmentItemData(ID);
         }
     }
 }

@@ -17,7 +17,7 @@ namespace Dk_Utils.Tools
 
         public static bool Exists => _instance != null;
 
-        protected virtual void Awake() {
+        protected void Awake() {
             if (_instance != null && _instance != this) {
                 DestroyImmediate(gameObject);
                 return;
@@ -25,7 +25,10 @@ namespace Dk_Utils.Tools
 
             _instance = this as T;
             DontDestroyOnLoad(gameObject);
+            OnAwake();
         }
+
+        protected virtual void OnAwake() { }
 
         public static T FindInstance() {
             return GameObject.FindAnyObjectByType<T>();

@@ -1,5 +1,7 @@
 using System;
+using Unity.Properties;
 using UnityEngine;
+using UnityEngine.Scripting.APIUpdating;
 
 namespace Dk_Utils.Inventory
 {
@@ -11,17 +13,19 @@ namespace Dk_Utils.Inventory
     /// <seealso cref="IItemManager"/> should be accessed from the item manager.
     /// </summary>
 
-    [Serializable]
+    [MovedFrom("Dk_Utils")]
+    [Serializable, GeneratePropertyBag]
     public class ItemData
-    { 
-        [HideInInspector] public string name;
-        [HideInInspector] public Guid id { get; }
-        public int referenceId;
-        public int quantity = 1;
-        [HideInInspector] public bool useUniqueInstance;
+    {
+        [DontCreateProperty]
+        [HideInInspector] public readonly int ID;
+        [HideInInspector] public int itemID;
+        [HideInInspector] public int quantity = 1;
+        //[HideInInspector] public bool useUniqueInstance;
 
-        public ItemData() {
-            id = Guid.NewGuid();
+        public ItemData(int itemID) {
+            ID = Guid.NewGuid().GetHashCode(); ;
+            this.itemID = itemID;
         }
     }
 }

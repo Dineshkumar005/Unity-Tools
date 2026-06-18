@@ -1,4 +1,4 @@
-using Dk_Utils.Stats;
+using Dk_Utils.StatSystem;
 using System;
 using UnityEditor;
 using UnityEditor.UIElements;

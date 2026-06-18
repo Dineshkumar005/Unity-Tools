@@ -10,7 +10,11 @@ namespace Dk_Utils.Inputs
         public InputSourceManager inputSource;
         public string defaultActionMap = "Player";
 
+        [SerializeField] private bool dontDestroyOnLoad = true;
+
         private void Awake() {
+            if(dontDestroyOnLoad)
+                DontDestroyOnLoad(gameObject);
             Initialize();
         }
 
@@ -18,6 +22,11 @@ namespace Dk_Utils.Inputs
             inputSource.Initialize();
             inputSource.RegisterService();
             inputSource.Enable(defaultActionMap);
+        }
+
+        private void OnDisable() {
+            inputSource.UnregisterService();
+            inputSource.Disable();
         }
     }
 }

@@ -1,0 +1,21 @@
+{
+    "name": "Dk_Utils.Tools.Editor",
+    "rootNamespace": "Dk_Utils.Tools.Editor",
+    "references": [
+        "Dk_Utils.Tools",
+        "Dk_Utils",
+        "Dk_Utils.EditorTools",
+        "Dk_Utils.Extensions"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

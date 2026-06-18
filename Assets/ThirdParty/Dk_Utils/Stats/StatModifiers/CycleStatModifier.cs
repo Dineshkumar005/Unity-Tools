@@ -1,9 +1,8 @@
 using UnityEngine;
-using Dk_Utils.Tools;
-using System.Collections;
+using Dk_Utils.Tools.Scheduling;
+using System.Collections.Generic;
 
-namespace Dk_Utils.Stats
-{
+namespace Dk_Utils.StatSystem {
     [System.Serializable]
     public class CycleStatModifier : StatModifier
     {
@@ -12,11 +11,11 @@ namespace Dk_Utils.Stats
         public bool isActive;
         public float duration;
         public float timeLeft;
-        private Awaitable updateTask;
+        private ChronosLeyLink updateTask;
 
         public CycleStatModifier() : base(true) { }
 
-        public CycleStatModifier(string name, string statName, StatModifierValueType valueType, StatModifierCategory category, int order, object source, bool isActive, float duration, float cycleTime) : base(true) {
+        public CycleStatModifier(string name, string statName, ValueType valueType, StatusType category, int order, object source, bool isActive, float duration, float cycleTime) : base(true) {
             this.name = name;
             this.statsName = statName;
             this.valueType = valueType;
@@ -28,27 +27,30 @@ namespace Dk_Utils.Stats
             this.order = order;
         }
 
-        public CycleStatModifier(string name, string statName, StatModifierValueType valueType, StatModifierCategory category, object source, bool isActive, float duration, float cycleTime) :
+        public CycleStatModifier(string name, string statName, ValueType valueType, StatusType category, object source, bool isActive, float duration, float cycleTime) :
             this(name, statName, valueType, category, (int) valueType, source, isActive, duration, cycleTime) {
         }
 
         public override void Enable() {
             active = true;
-            updateTask = UpdateAsync();
+            updateTask = Chronos.Start(Update());
         }
 
-        public async Awaitable UpdateAsync() {
+        public IEnumerator<ChronosPulse> Update() {
+            var waitForEOF = new Chronos.WaitForEndOfFrame();
+
             if (isActive) {
                 timeLeft = duration;
+                bool isInfinite = duration == -1;
                 cycleTimeLeft = 0;
 
-                while (timeLeft > 0) {
+                while (isInfinite || timeLeft > 0) {
                     if (cycleTimeLeft <= 0) {
                         cycleTimeLeft = cycleTime;
-                        OnDirty?.Invoke(this);
+                        SetDirty();
                     }
 
-                    await Awaitable.NextFrameAsync();
+                    yield return waitForEOF;
                     timeLeft -= Time.deltaTime;
                     cycleTimeLeft -= Time.deltaTime;
                 }
@@ -59,9 +61,9 @@ namespace Dk_Utils.Stats
                 while (true) {
                     if (cycleTimeLeft <= 0) {
                         cycleTimeLeft = cycleTime;
-                        OnDirty?.Invoke(this);
+                        SetDirty();
                     }
-                    await Awaitable.NextFrameAsync();
+                    yield return waitForEOF;
                     cycleTimeLeft -= Time.deltaTime;
                 }
             }
@@ -73,14 +75,14 @@ namespace Dk_Utils.Stats
             cycleTimeLeft = 0;
 
             if (updateTask != null) {
-                updateTask.Cancel();
+                updateTask.Stop();
                 updateTask = null;
             }
         }
 
         public override void Disable() {
             Reset();
-            OnExpired?.Invoke(this);
+            OnExpire();
         }
     }
 }

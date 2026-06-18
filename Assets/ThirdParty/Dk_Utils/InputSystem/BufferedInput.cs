@@ -1,4 +1,4 @@
-using Dk_Utils.Tools;
+using Dk_Utils.Tools.Scheduling;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -81,7 +81,7 @@ namespace Dk_Utils.Inputs
         private InputAction.CallbackContext lastPerformedContext;
         private InputAction.CallbackContext lastCanceledContext;
 
-        private Timing.CoroutineHandle bufferRoutine;
+        private ChronosLeyLink bufferRoutine;
 
         public void Initialize(InputAction action) {
             defaultValue = null;
@@ -188,11 +188,11 @@ namespace Dk_Utils.Inputs
             }
 
             if(bufferRoutine == null || !bufferRoutine.isRunning) {
-                bufferRoutine = Timing.Start(BufferRoutine());
+                bufferRoutine = Chronos.Start(BufferRoutine());
             }
         }
 
-        private IEnumerator<Timing.TimingYieldInstruction> BufferRoutine() {
+        private IEnumerator<ChronosPulse> BufferRoutine() {
             if (!isBuffered) {
                 yield break;
             }

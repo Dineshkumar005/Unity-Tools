@@ -1,8 +1,10 @@
 using System;
 using UnityEngine;
+using UnityEngine.Scripting.APIUpdating;
 
 namespace Dk_Utils.StateMachine
 {
+    [MovedFrom("Dk_Utils")]
     public interface IVariable : ICloneable
     {
         string Name { get; }
@@ -16,6 +18,7 @@ namespace Dk_Utils.StateMachine
 
         T GetValue<T>();
         void SetValue(object newValue);
+        void SetValueWithoutNotify(object newValue);
 
         void Initialize();
     }

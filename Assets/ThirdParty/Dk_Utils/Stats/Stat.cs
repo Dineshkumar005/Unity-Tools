@@ -3,9 +3,10 @@ using System.Collections.Generic;
 using System;
 using System.Collections;
 using System.Collections.ObjectModel;
+using Dk_Utils.Attributes;
+using Newtonsoft.Json;
 
-namespace Dk_Utils.Stats
-{
+namespace Dk_Utils.StatSystem {
     public enum StatValueType {
         Value,
         Percentage
@@ -26,21 +27,21 @@ namespace Dk_Utils.Stats
         [SerializeField] protected bool isDynamic = false;
         [SerializeField] protected float _currentValue;
 
-        [SerializeReference]
-        protected List<StatModifier> statModifiers = new List<StatModifier>();
+        [SerializeReference, GenericList]
+        protected List<StatModifier> statModifiers = new();
+
+        [SerializeReference, ShowIf(nameof(isDynamic)), GenericList]
+        protected List<ValueProcessor> valueProcessors = new();
+
+
+        // use single list on build and calculate processor in-between modifiers
+        private readonly List<Modifier> modifiers = new List<Modifier>();
 
         public ReadOnlyCollection<StatModifier> StatModifiers => statModifiers.AsReadOnly();
+        public ReadOnlyCollection<ValueProcessor> ValueProcessors => valueProcessors.AsReadOnly();
 
         public virtual float currentValue {
             get => _currentValue;
-            set {
-                if(isDynamic) {
-                    FinalizeValue(value);
-                }
-                else {
-                    Debug.LogWarning($"Cannot directly modify currentValue for non-dynamic stat: {name}");
-                }
-            }
         }
 
         public int intValue => Mathf.RoundToInt(_currentValue);
@@ -97,17 +98,43 @@ namespace Dk_Utils.Stats
             }
         }
 
+
         public virtual void Initialize() {
+            InitializeModifiers();
+
             if(isDynamic) {
-                FinalizeValue(baseValue);
+                //FinalizeValue(baseValue);
             }
             else {
                 RecalculateAll();
             }
         }
 
+        private void InitializeModifiers() {
+            foreach(var modifier in statModifiers) {
+                if (!modifier.active) {
+                    EnableModifier(modifier);
+                }
+            }
+
+            foreach(var modifier in valueProcessors) {
+                if (!modifier.active) {
+                    EnableModifier(modifier);
+                }
+            }
+        }
+
+        public void SetDynamicValue(float value) {
+            if (isDynamic) {
+                FinalizeValue(value);
+            }
+            else {
+                Debug.LogWarning($"Cannot directly modify currentValue for non-dynamic stat: {name}");
+            }
+        }
+
         public StatData GetStatData() {
-            return new StatData() {
+            var data = new StatData() {
                 name = name,
                 baseValue = baseValue,
                 clamped = clamped,
@@ -115,8 +142,12 @@ namespace Dk_Utils.Stats
                 maxValue = maxValue,
                 isDynamic = isDynamic,
                 currentValue = _currentValue,
-                statModifiers = new List<StatModifier>(statModifiers)
+                statModifiers = new List<StatModifier>(statModifiers),
+                valueProcessors = new List<ValueProcessor>(valueProcessors),
+                valueType = valueType
             };
+
+            return data;
         }
 
         public bool IsDynamic() {
@@ -131,84 +162,144 @@ namespace Dk_Utils.Stats
             minValue = statData.minValue;
             maxValue = statData.maxValue;
             isDynamic = statData.isDynamic;
-            _currentValue = statData.currentValue;
-            RemoveAllStatsModifiers();
+            _currentValue = statData.isDynamic ? statData.currentValue : statData.baseValue;
+
+            RemoveAllModifiers();
             foreach (var statModifier in statData.statModifiers) {
-                AddStatModifier(statModifier);
+                AddModifier(statModifier);
+            }
+
+            foreach (var valueProcessor in statData.valueProcessors) {
+                AddModifier(valueProcessor);
             }
         }
 
-        public virtual bool AddStatModifier(StatModifier statModifier) {
-            if (statModifiers.Contains(statModifier) || statModifier.isDynamicModifier != isDynamic) {
-                return false;
+        private static int CompareModifier(Modifier a, Modifier b){
+            return a.order.CompareTo(b.order);
+        }
+
+        public virtual bool AddModifier(Modifier modifier) {
+
+            modifier.SetOrder();
+
+            if(modifier is StatModifier statModifier) {
+                if (statModifiers.Contains(statModifier) || statModifier.isDynamicModifier != isDynamic) {
+                    return false;
+                }
+
+                statModifiers.Add(statModifier);
+                statModifiers.Sort(CompareModifier);
+
+                statModifier.OnDirty += OnDirty;
+            }
+            else if(modifier is ValueProcessor valueProcessor) {
+                if (!IsDynamic() || valueProcessors.Contains(valueProcessor)) {
+                    return false;
+                }
+
+                valueProcessors.Add(valueProcessor);
+                valueProcessors.Sort(CompareModifier);
             }
 
-            statModifier.OnExpired += OnExpired;
-            statModifier.OnDirty += OnDirty;
-
-            statModifier.SetOrder();
-            statModifiers.Add(statModifier);
-            statModifiers.Sort((a, b) => a.order.CompareTo(b.order));
-
-            statModifier.Enable();
+            EnableModifier(modifier);
             return true;
         }
 
-        public void OnDirty(StatModifier statModifier) {
-            if (isDynamic) {
-                RecalculateDynamic(statModifier);
-            }
-            else {
-                RecalculateAll();
+        private void EnableModifier(Modifier modifier) {
+            modifier.OnExpired += OnExpired;
+
+            modifier.SetTargetStat(this);
+            modifier.Enable();
+        }
+
+        public void OnDirty(Modifier modifier) {
+            if (modifier is StatModifier statModifier) {
+                if (isDynamic) {
+                    RecalculateDynamic(statModifier);
+                }
+                else {
+                    RecalculateAll();
+                }
             }
         }
 
-        public virtual void OnExpired(StatModifier statModifier) {
-            RemoveStatModifier(statModifier);
+        public virtual void OnExpired(Modifier modifier) {
+            RemoveModifier(modifier);
         }
 
 
-        public virtual bool RemoveStatModifier(StatModifier statModifier) {
-            if (statModifier == null || !statModifiers.Contains(statModifier)) {
-                return false;
-            }
+        public virtual bool RemoveModifier(Modifier modifier) {
+            if(modifier ==  null) return false;
 
-            statModifiers.Remove(statModifier);
-            for(int i = 0; i < statModifiers.Count; i++) {
-                if (statModifiers[i] == null) {
-                    statModifiers.RemoveAt(i);
-                    i--;
+            if (modifier is StatModifier statModifier) {
+
+                if (!statModifiers.Remove(statModifier)) {
+                    return false;
+                }
+
+                /*
+                for (int i = 0; i < statModifiers.Count; i++) {
+                    if (statModifiers[i] == null) {
+                        statModifiers.RemoveAt(i);
+                        i--;
+                    }
+                }
+                */
+
+                if(!isDynamic) {
+                    RecalculateAll();
+                }
+
+                statModifier.OnDirty -= OnDirty;
+            }
+            else if(modifier is ValueProcessor valueProcessor) {
+                if (!valueProcessors.Remove(valueProcessor)) {
+                    return false;
                 }
             }
 
-            statModifier.OnExpired -= OnExpired;
-            statModifier.OnDirty -= OnDirty;
+            modifier.OnExpired -= OnExpired;
 
-            if(!isDynamic) {
-                RecalculateAll();
-            }
             return true;
         }
 
-        public void RemoveAllStatsModifiers() {
-            foreach(var statModifier in statModifiers) {
-                if (statModifier == null) {
+        public void RemoveAllModifiers() {
+
+            for (int i = statModifiers.Count - 1; i >= 0; i--) {
+                if (statModifiers[i] == null) {
                     continue;
                 }
 
-                statModifier.Disable();
+                statModifiers[i].Disable();
             }
+
+            for (int i = valueProcessors.Count - 1; i >= 0; i--) {
+                if (valueProcessors[i] == null) { 
+                    continue;
+                }
+                valueProcessors[i].Disable();
+            }
+
+
             statModifiers.Clear();
+            valueProcessors.Clear();
         }
 
-        public void RemoveStatsModifierBySource(object source) {
-            foreach (var statModifier in statModifiers) {
-                if (statModifier.source == source) {
-                    if (statModifier == null || !statModifiers.Contains(statModifier)) {
-                        continue;
-                    }
+        public void RemoveModifiersBySource(object source) {
 
-                    statModifier.Disable();
+            for (int i = statModifiers.Count - 1; i >= 0; i--) {
+                statModifiers[i].Disable();
+
+                if (statModifiers[i] == source) {
+                    statModifiers.RemoveAt(i);
+                }
+            }
+
+            for (int i = valueProcessors.Count - 1; i >= 0; i--) {
+                valueProcessors[i].Disable();
+
+                if (valueProcessors[i] == source) {
+                    valueProcessors.RemoveAt(i);
                 }
             }
         }
@@ -216,11 +307,19 @@ namespace Dk_Utils.Stats
 
         public virtual void RecalculateDynamic(StatModifier statModifier) {
             if(isDynamic) {
-                FinalizeValue(statModifier.Calculate(currentValue, clamped ? maxValue : baseValue));
+                var calculatedValue = statModifier.Calculate(currentValue, clamped ? maxValue : baseValue);
+                var processedValue = ProcessValue(calculatedValue - currentValue);
+                var newValue = currentValue + processedValue;
+                FinalizeValue(newValue);
             }
         }
 
         protected virtual void RecalculateAll() {
+            if (isDynamic) {
+                FinalizeValue(clamped ? maxValue : currentValue);
+                return;
+            }
+
             float finalValue = baseValue;
             foreach (var statModifier in statModifiers) {
                 finalValue = statModifier.Calculate(finalValue, clamped ? maxValue : baseValue);
@@ -277,12 +376,29 @@ namespace Dk_Utils.Stats
         }
 
         public virtual void Add(float value) {
-            SetBaseValue((isDynamic ? _currentValue : baseValue) + value);
+            SetBaseValue((isDynamic ? _currentValue : baseValue) + ProcessValue(value));
         }
 
         public virtual void Reset() {
-            RemoveAllStatsModifiers();
+            RemoveAllModifiers();
             FinalizeValue(baseValue);
+        }
+
+        public float ProcessValue(float value) {
+            if (!isDynamic) {
+                return value;
+            }
+
+            float finalValue = value;
+            foreach (var valueProcessor in valueProcessors) {
+                finalValue = valueProcessor.Calculate(finalValue, value, clamped ? maxValue : baseValue);
+            }
+
+            return finalValue;
+        }
+
+        public float GetBaseValue() {
+            return baseValue;
         }
     }
 }

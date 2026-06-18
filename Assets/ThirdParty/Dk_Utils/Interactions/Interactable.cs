@@ -4,8 +4,14 @@ namespace Dk_Utils.Interactions
 {
     public abstract class Interactable : MonoBehaviour
     {
+        [System.Serializable]
+        public class InteractionInfo {
+            public bool isPassive = true;
+            public bool isAutonomous = false;
+        }
         public Transform target;
         public bool inUse;
+        public InteractionInfo info;
 
         public virtual bool CanInteract(GameObject source) {
             return !inUse;

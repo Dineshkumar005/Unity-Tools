@@ -3,8 +3,8 @@ namespace Dk_Utils.StateMachine {
     public abstract class StateTransition {
         public TransitionManager TransitionManager;
 
-        public RuntimeState From;
-        public RuntimeState To;
+        public State From;
+        public State To;
 
         public Status Status;
 
@@ -34,7 +34,7 @@ namespace Dk_Utils.StateMachine {
 
         public virtual void Complete() {
             Status = Status.Inactive;
-            TransitionManager.CompleteTransition();
+            TransitionManager?.CompleteTransition();
             onTransitionEnd?.Invoke(this);
             TransitionManager = null;
         }
@@ -47,7 +47,7 @@ namespace Dk_Utils.StateMachine {
 
 
             if(From == To) {
-                if (From is RuntimeStateMachine sm) {
+                if (From is StateMachine sm) {
                     if (sm.TransitionManager.CurrentTransition != null) {
                         sm.TransitionManager.CurrentTransition.onTransitionEnd -= OnFromStateReady;
                         sm.TransitionManager.CurrentTransition.onTransitionEnd -= OnToStateReady;
@@ -58,8 +58,9 @@ namespace Dk_Utils.StateMachine {
                 From.Exit(this);
             }
             else {
-                if (From is RuntimeStateMachine fromSM) {
+                if (From is StateMachine fromSM) {
                     if (fromSM.TransitionManager.CurrentTransition != null) {
+                        fromSM.TransitionManager.CurrentTransition.onTransitionEnd -= ExitFromOnStateReady;
                         fromSM.TransitionManager.CurrentTransition.onTransitionEnd -= OnFromStateReady;
                         fromSM.TransitionManager.CurrentTransition.onTransitionEnd -= OnToStateReady;
                     }
@@ -67,21 +68,22 @@ namespace Dk_Utils.StateMachine {
                 }
 
                 if (!isFromStateReadyToSwitch) {
-                    From.PrepareToExit(this);
+                    From?.PrepareToExit(this);
                 }
 
-                From.Exit(this);
+                From?.Exit(this);
 
-                if (To is RuntimeStateMachine toSM) {
+                if (To is StateMachine toSM) {
                     if (toSM.TransitionManager.CurrentTransition != null) {
                         toSM.TransitionManager.CurrentTransition.onTransitionEnd -= OnFromStateReady;
                         toSM.TransitionManager.CurrentTransition.onTransitionEnd -= OnToStateReady;
+                        toSM.TransitionManager.StopTransition();
                     }
                 }
 
                 if (isToStateReadyToSwitch) {
-                    To.PrepareToExit(this);
-                    To.Exit(this);
+                    To?.PrepareToExit(this);
+                    To?.Exit(this);
                 }
             }
 
@@ -97,7 +99,7 @@ namespace Dk_Utils.StateMachine {
                 From.Exit(this);
                 From.PrepareToEnter(this);
 
-                if (From is RuntimeStateMachine fromSM) {
+                if (From is StateMachine fromSM) {
                     if(fromSM.TransitionManager.CurrentTransition != null) {
                         fromSM.TransitionManager.CurrentTransition.onTransitionEnd += OnFromStateReady;
                         fromSM.TransitionManager.CurrentTransition.onTransitionEnd += OnToStateReady;
@@ -109,7 +111,7 @@ namespace Dk_Utils.StateMachine {
                 }
             }
             else {
-                bool isInterrupt = From != null && From.IsActive() && (!From.autoExit || !From.CanExit(this));
+                bool isInterrupt = From != null && From.IsActive() && !From.CanExit(this);
 
                 if (!isInterrupt) {
                     From?.PrepareToExit(this);
@@ -120,9 +122,12 @@ namespace Dk_Utils.StateMachine {
 
                 To?.PrepareToEnter(this);
 
-                if(To is RuntimeStateMachine toSM) {
+                if(To is StateMachine toSM) {
                     if(toSM.TransitionManager.CurrentTransition != null) {
                         toSM.TransitionManager.CurrentTransition.onTransitionEnd += OnToStateReady;
+                    }
+                    else {
+                        isToStateReadyToSwitch = true;
                     }
                 }
                 else {
@@ -133,20 +138,29 @@ namespace Dk_Utils.StateMachine {
                     From?.Interrupt(this);
                 }
                 else {
-                    From?.Exit(this);
 
-                    if (From is RuntimeStateMachine fromSM) {
+                    if (From is StateMachine fromSM) {
                         if (fromSM.TransitionManager.CurrentTransition != null) {
+                            fromSM.TransitionManager.CurrentTransition.onTransitionEnd += ExitFromOnStateReady;
                             fromSM.TransitionManager.CurrentTransition.onTransitionEnd += OnFromStateReady;
+                        }
+                        else {
+                            isFromStateReadyToSwitch = true;
+                            From?.Exit(this);
                         }
                     }
                     else {
                         isFromStateReadyToSwitch = true;
+                        From?.Exit(this);
                     }
                 }
             }
 
             TryInvokeReadyToSwitch();
+        }
+
+        protected void ExitFromOnStateReady(StateTransition transition) {
+            From?.Exit(transition);
         }
 
         protected void OnFromStateReady(StateTransition transition) {

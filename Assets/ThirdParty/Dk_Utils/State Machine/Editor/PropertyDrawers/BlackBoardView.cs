@@ -1,4 +1,3 @@
-using Dk_Utils.EditorTool;
 using Dk_Utils.EditorTools;
 using System;
 using System.Collections.Generic;
@@ -12,6 +11,53 @@ using UnityEngine.UIElements;
 
 
 namespace Dk_Utils.StateMachine.Editor {
+
+    public static class BlackboardTypeUtility {
+        static readonly Type[] UnityBuiltInTypes =
+        {
+            typeof(Vector2),
+            typeof(Vector3),
+            typeof(Vector4),
+            typeof(Quaternion),
+            typeof(Color),
+            typeof(Rect),
+            typeof(Bounds)
+        };
+
+        static readonly Type[] PrimitiveTypes =
+        {
+            typeof(int),
+            typeof(float),
+            typeof(double),
+            typeof(bool),
+            typeof(string),
+            typeof(long)
+        };
+
+        public static IEnumerable<Type> GetBlackboardTypes() {
+            var serializableTypes = TypeCache
+                .GetTypesWithAttribute<SerializableAttribute>()
+                .Where(IsValidUserType);
+
+            var enumTypes = TypeCache
+                .GetTypesDerivedFrom<Enum>()
+                .Where(IsValidUserType);
+
+            return PrimitiveTypes
+                .Concat(UnityBuiltInTypes)
+                .Concat(serializableTypes)
+                .Concat(enumTypes)
+                .Distinct()
+                .OrderBy(t => t.Name);
+        }
+
+        static bool IsValidUserType(Type t) {
+            return
+                !t.IsAbstract &&
+                !t.IsGenericTypeDefinition &&
+                !t.Assembly.GetName().Name.Contains("Editor");
+        }
+    }
 
     [Serializable]
     public class BlackBoardView {
@@ -37,6 +83,7 @@ namespace Dk_Utils.StateMachine.Editor {
             GetTypes();
 
             view = new ListView();
+
             Initialize();
             root.Add(view);
         }
@@ -93,7 +140,6 @@ namespace Dk_Utils.StateMachine.Editor {
 
             blackBoard = property.boxedValue as BlackBoard;
             view.Rebuild();
-
             isInitialized = isExpanded;
 
             root.AddTracker(variablesProperty, TrackProperty);
@@ -110,18 +156,40 @@ namespace Dk_Utils.StateMachine.Editor {
         }
 
         private void TrackProperty(SerializedProperty property) {
+            Validate();
             OnVariablesChange?.Invoke();
         }
 
         public void GetTypes() {
             types.Clear();
 
-            types.AddRange(
-                AppDomain.CurrentDomain.GetAssemblies()
-                .SelectMany(assembly => assembly.GetTypes())
-                .Where(t => !t.IsAbstract && !t.IsInterface)
-                .ToList()
-                );
+            types.AddRange(BlackboardTypeUtility.GetBlackboardTypes());
+
+
+            //types.AddRange(TypeCache.GetTypesWithAttribute<SerializableAttribute>());
+            //for (int i = types.Count -1; i >= 0; i--) {
+            //    if (!types[i].IsClass || types[i].IsAbstract) {
+            //        types.RemoveAt(i);
+            //    }
+            //}
+
+            //types.AddRange(
+            //    AppDomain.CurrentDomain.GetAssemblies()
+            //    .SelectMany(assembly => assembly.GetTypes())
+            //    .Where(t => IsUnitySerializable(t))
+            //    );
+        }
+
+        bool IsUnitySerializable(Type type) {
+            if(type.IsAbstract || type.IsInterface) {
+                return false;
+            }
+
+            return
+                type.IsPrimitive ||
+                type == typeof(string) ||
+                type.IsEnum ||
+                type.IsDefined(typeof(SerializableAttribute), false);
         }
 
         private VisualElement MakeNoneElement() {
@@ -199,7 +267,10 @@ namespace Dk_Utils.StateMachine.Editor {
                         nameField.style.display = DisplayStyle.Flex;
                         view.ScrollToItem(variablesProperty.arraySize - 1);
                         nameField.Focus();
-                        nameField.SelectAll();
+
+                        if (!string.IsNullOrEmpty(nameField.text)) {
+                            nameField.SelectAll();
+                        }
 
                         nameField.RegisterCallbackOnce<FocusOutEvent>(e => {
                             if (!string.IsNullOrEmpty(nameField.value)){
@@ -279,18 +350,22 @@ namespace Dk_Utils.StateMachine.Editor {
             nameLabel.style.display = DisplayStyle.None;
             nameField.style.display = DisplayStyle.Flex;
             nameField.Focus();
-            nameField.SelectAll();
+
+            if (!string.IsNullOrEmpty(nameField.text)) {
+                nameField.SelectAll();
+            }
         }
 
         private VisualElement CreateElement() {
             VisualElement element = new VisualElement();
             element.AddToClassList("clear-list-element");
+            element.style.marginTop = 3;
 
             element.style.borderBottomWidth = 1;
             element.style.borderBottomColor = new StyleColor(new Color(0.2f, 0.2f, 0.2f));
 
             VisualElement header = new VisualElement();
-            header.style.marginTop = 5;
+            header.name = "ItemHeader";
             header.style.flexDirection = FlexDirection.Row;
             header.style.justifyContent = Justify.Center;
             element.Add(header);
@@ -329,7 +404,10 @@ namespace Dk_Utils.StateMachine.Editor {
                         nameLabel.style.display = DisplayStyle.None;
                         nameField.style.display = DisplayStyle.Flex;
                         nameField.Focus();
-                        nameField.SelectAll();
+
+                        if (!string.IsNullOrEmpty(nameField.text)) {
+                            nameField.SelectAll();
+                        }
                     }
                 });
 
@@ -345,6 +423,7 @@ namespace Dk_Utils.StateMachine.Editor {
                     nameField.style.display = DisplayStyle.None;
                     nameLabel.style.display = DisplayStyle.Flex;
 
+                    Validate();
                     OnVariablesChange?.Invoke();
                 });
 
@@ -476,6 +555,8 @@ namespace Dk_Utils.StateMachine.Editor {
             typeLabel.text = valueProp.boxedValue?.GetType().Name;
 
             typeLabel.tooltip = valueProp.boxedValue?.GetType().AssemblyQualifiedName;
+
+            Validate();
         }
 
         private void UnBindElement(VisualElement element, int i) {
@@ -518,6 +599,37 @@ namespace Dk_Utils.StateMachine.Editor {
             }
 
             return button;
+        }
+
+        private void Validate() {
+            for(int i = 0; i < variablesProperty.arraySize; i++) {
+                if(i >= container.childCount) {
+                    break;
+                }
+
+                var element = container.ElementAt(i).Q<VisualElement>("ItemHeader");
+                var target = variablesProperty.GetArrayElementAtIndex(i).boxedValue as IVariable;
+
+                element.RemoveFromClassList("error-bg");
+                element.RemoveFromClassList("warning-bg");
+
+                for(int j = 0; j < variablesProperty.arraySize; j++) {
+                    var variable = variablesProperty.GetArrayElementAtIndex(j).boxedValue as IVariable;
+                    if(target == variable) {
+                        continue;
+                    }
+
+                    if(target.Name == variable.Name) {
+                        if(target.VariableType == variable.VariableType) {
+                            element.AddToClassList("error-bg");
+                            break;
+                        }
+                        else {
+                            element.AddToClassList("warning-bg");
+                        }
+                    }
+                }
+            }
         }
     }
 }

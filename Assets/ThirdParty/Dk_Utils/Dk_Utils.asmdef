@@ -13,7 +13,8 @@
         "Unity.Behavior.GraphFramework",
         "Unity.AppUI",
         "Unity.Collections",
-        "Unity.Mathematics"
+        "Unity.Mathematics",
+        "Unity.Burst"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

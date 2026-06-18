@@ -2,7 +2,7 @@ using System.Linq;
 using UnityEditor;
 using UnityEngine;
 
-namespace Dk_Utils.Stats.EditorTools
+namespace Dk_Utils.StatSystem.EditorTools
 {
     [CustomPropertyDrawer(typeof(CycleStatModifier), true)]
     public class CycleStatModifierPropertyDrawer : PropertyDrawer

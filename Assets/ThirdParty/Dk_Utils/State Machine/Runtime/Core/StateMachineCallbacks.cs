@@ -9,15 +9,52 @@ namespace Dk_Utils.StateMachine {
         public class CallBack {
             public CallBack Base;
 
-            private readonly List<Action> listeners = new();
+            private Action listeners;
+            private Action _cachedInvoke;
+
+            public CallBack() {
+                _cachedInvoke = Invoke;
+            }
 
             public void Subscribe(Action listener) {
-                if (!listeners.Contains(listener))
-                    listeners.Add(listener);
+                listeners += listener;
             }
 
             public void Unsubscribe(Action listener) {
-                listeners.Remove(listener);
+                listeners -= listener;
+            }
+
+            public void Invoke() {
+                listeners?.Invoke();
+            }
+
+            public void ReceiveFrom(CallBack callBack) {
+                if (callBack == null || callBack == this) return; // avoid self-receiving
+                if (IsBaseAncestor(callBack)) return; // avoid cycles
+
+                if (Base != null)
+                    Clear();
+
+                Base = callBack;
+                Base.Subscribe(_cachedInvoke);
+            }
+
+            private bool IsBaseAncestor(CallBack cb) {
+                var current = Base;
+                while (current != null) {
+                    if (current == cb) return true;
+                    current = current.Base;
+                }
+                return false;
+            }
+
+            public void Clear() {
+                if (Base != null) {
+                    Base.Unsubscribe(_cachedInvoke);
+                }
+
+                Base = null;
+                listeners = null;
             }
 
             public static CallBack operator +(CallBack c, Action listener) {
@@ -29,45 +66,57 @@ namespace Dk_Utils.StateMachine {
                 c.Unsubscribe(listener);
                 return c;
             }
+        }
 
+        public class CallBack<T> {
+            public CallBack<T> Base;
 
-            public void Invoke() {
-                for (int i = 0; i < listeners.Count; i++) {
-                    listeners[i]?.Invoke();
-                }
+            private Action<T> listeners;
+            private Action<T> _cachedInvoke;
+
+            public CallBack() {
+                _cachedInvoke = Invoke;
             }
 
-            public void ReceiveFrom(CallBack callBack) {
-                if (callBack == null) return;
+            public void Subscribe(Action<T> listener) {
+                listeners += listener;
+            }
+
+            public void Unsubscribe(Action<T> listener) {
+                listeners -= listener;
+            }
+
+            public void Invoke(T value) {
+                listeners?.Invoke(value);
+            }
+
+            public void ReceiveFrom(CallBack<T> callBack) {
+                if (callBack == null || callBack == this) return; // avoid self-receiving
+                if (IsBaseAncestor(callBack)) return; // avoid cycles
 
                 if (Base != null)
                     Clear();
 
                 Base = callBack;
-                Base.Subscribe(Invoke);
+                Base.Subscribe(_cachedInvoke);
+            }
+
+            private bool IsBaseAncestor(CallBack<T> cb) {
+                var current = Base;
+                while (current != null) {
+                    if (current == cb) return true;
+                    current = current.Base;
+                }
+                return false;
             }
 
             public void Clear() {
                 if (Base != null) {
-                    Base.Unsubscribe(Invoke);
-                    Base = null;
+                    Base.Unsubscribe(_cachedInvoke);
                 }
 
-                listeners.Clear();
-            }
-        }
-
-        public class CallBack<T> {
-            public CallBack<T> Base;
-            private readonly List<Action<T>> listeners = new();
-
-            public void Subscribe(Action<T> listener) {
-                if (!listeners.Contains(listener))
-                    listeners.Add(listener);
-            }
-
-            public void Unsubscribe(Action<T> listener) {
-                listeners.Remove(listener);
+                Base = null;
+                listeners = null;
             }
 
             public static CallBack<T> operator +(CallBack<T> c, Action<T> listener) {
@@ -79,32 +128,8 @@ namespace Dk_Utils.StateMachine {
                 c.Unsubscribe(listener);
                 return c;
             }
-
-            public void Invoke(T obj) {
-                for (int i = 0; i < listeners.Count; i++) {
-                    listeners[i]?.Invoke(obj);
-                }
-            }
-
-            public void ReceiveFrom(CallBack<T> callBack) {
-                if (callBack == null) return;
-
-                if (Base != null)
-                    Clear();
-
-                Base = callBack;
-                Base.Subscribe(Invoke);
-            }
-
-            public void Clear() {
-                if (Base != null) {
-                    Base.Unsubscribe(Invoke);
-                    Base = null;
-                }
-
-                listeners.Clear();
-            }
         }
+
 
         #endregion
 
