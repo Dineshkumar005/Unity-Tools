@@ -1,6 +1,8 @@
 # Unity Tools
 
+![Status](https://img.shields.io/badge/status-beta-yellow)
 ![Unity](https://img.shields.io/badge/unity-6.3%2B-black)
+![Beta](https://img.shields.io/badge/beta-purple)
 ![State Machine](https://img.shields.io/badge/state--machine-framework-red)
 ![Input System](https://img.shields.io/badge/input--system-new-blue)
 ![Event System](https://img.shields.io/badge/event--channels-messaging-green)
@@ -14,6 +16,16 @@
 Collection of reusable runtime and editor tools for Unity projects.
 
 > A modular toolkit focused on common gameplay systems and editor productivity.
+
+---
+
+## Project Status
+
+This project is currently in **Beta**.
+
+APIs and systems are still evolving and may change.
+Some features may be incomplete or unstable.
+Use in production projects at your own discretion.
 
 ---
 
