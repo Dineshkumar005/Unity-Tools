@@ -1,0 +1,29 @@
+{
+    "name": "Dk_Utils.Editor",
+    "rootNamespace": "Dk_Utils.Editor",
+    "references": [
+        "Dk_Utils"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": true,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [
+        {
+            "name": "com.unity.addressables",
+            "expression": "",
+            "define": "HAS_ADDRESSABLES"
+        },
+        {
+            "name": "com.unity.netcode.gameobjects",
+            "expression": "",
+            "define": "HAS_NETCODE"
+        }
+    ],
+    "noEngineReferences": false
+}

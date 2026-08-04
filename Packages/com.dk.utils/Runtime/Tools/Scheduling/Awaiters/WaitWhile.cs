@@ -1,0 +1,18 @@
+﻿using System;
+
+namespace Dk_Utils.Tools.Scheduling {
+    public partial class Scheduler {
+        public class WaitWhile : Awaiter {
+            public Func<bool> predicate;
+
+            public WaitWhile(Func<bool> predicate) {
+                this.predicate = predicate;
+            }
+
+            internal override bool Tick() {
+                isValid = predicate?.Invoke() ?? false;
+                return isValid;
+            }
+        }
+    }
+}

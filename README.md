@@ -82,25 +82,83 @@ Other recent Unity versions should work but are not officially tested.
 
 ---
 
-## How to Use
+## Installation
 
-### Option 1 – Import Unity Package (recommended)
+You can install these packages via the Unity Package Manager using Git URLs.
 
-A prebuilt Unity package is available: [Dk_Utils_v0.1.0.unitypackage](Releases/Dk_Utils_v0.1.0.unitypackage)
+1. Open **Window > Package Manager** in Unity.
+2. Click the **+** button in the top left and select **Add package from git URL...**
+3. Paste the URL for the package you want to install and click **Add**.
 
-In Unity:
+### Package Links
 
-1. Go to **Assets** → **Import Package** → **Custom Package...**
-2. Navigate to and select the `.unitypackage` file
-3. Click **Import**
+Copy the URL for the package you want to install into Unity's "Add package from git URL..." field.
 
----
+> Install the core package first. Some packages also depend on Events or other packages, so add those as needed.
 
-### Option 2 – Manual Copy
+**DK Utils - Core (Required)**
+```text
+https://github.com/Dineshkumar005/Unity-Tools.git?path=/com.dk.utils
+```
 
-Copy the `Assets/ThirdParty/Dk_Utils/` folder into your project's Assets directory.
+**Audio Tools** (depends on Core + Events)
+```text
+https://github.com/Dineshkumar005/Unity-Tools.git?path=/com.dk.utils.audiotools
+```
 
----
+**Events** (depends on Core)
+```text
+https://github.com/Dineshkumar005/Unity-Tools.git?path=/com.dk.utils.events
+```
+
+**Input System** (depends on Core + Events)
+```text
+https://github.com/Dineshkumar005/Unity-Tools.git?path=/com.dk.utils.inputsystem
+```
+
+**Inventory** (depends on Core + Object Pooling)
+```text
+https://github.com/Dineshkumar005/Unity-Tools.git?path=/com.dk.utils.inventory
+```
+
+**Object Pooling** (depends on Core)
+```text
+https://github.com/Dineshkumar005/Unity-Tools.git?path=/com.dk.utils.objectpooling
+```
+
+**Quests** (depends on Core)
+```text
+https://github.com/Dineshkumar005/Unity-Tools.git?path=/com.dk.utils.quests
+```
+
+**Save System** (depends on Core)
+```text
+https://github.com/Dineshkumar005/Unity-Tools.git?path=/com.dk.utils.saves
+```
+
+**Scene Management** (depends on Core)
+```text
+https://github.com/Dineshkumar005/Unity-Tools.git?path=/com.dk.utils.scenemanagement
+```
+
+**State Machine** (depends on Core)
+```text
+https://github.com/Dineshkumar005/Unity-Tools.git?path=/com.dk.utils.statemachine
+```
+
+**Stat System** (depends on Core)
+```text
+https://github.com/Dineshkumar005/Unity-Tools.git?path=/com.dk.utils.statsystem
+```
+
+**UGUI** (depends on Core + Events)
+```text
+https://github.com/Dineshkumar005/Unity-Tools.git?path=/com.dk.utils.ugui
+```
+
+
+
+
 
 ## License
 

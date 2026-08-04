@@ -1,0 +1,23 @@
+{
+  "name": "com.dk.utils.statemachine",
+  "version": "1.0.0",
+  "displayName": "State Machine",
+  "description": "A comprehensive utility framework.",
+  "unity": "6000.5",
+  "author": {
+    "name": "Nightmare Games",
+    "email": "dineshkumarddk005@gmail.com"
+  },
+  "license": "MIT",
+  "keywords": [
+    "utils",
+    "framework",
+    "statemachine"
+  ],
+  "dependencies": {
+    "com.dk.utils.core": "1.0.0"
+  },
+  "optionalDependencies": {
+    "com.unity.netcode.gameobjects": "2.13.1"
+  }
+}

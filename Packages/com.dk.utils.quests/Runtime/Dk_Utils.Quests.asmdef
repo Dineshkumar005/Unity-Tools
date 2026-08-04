@@ -1,0 +1,28 @@
+{
+    "name": "Dk_Utils.Quests",
+    "rootNamespace": "Dk_Utils.Quests",
+    "references": [
+        "Dk_Utils.Events",
+        "Dk_Utils.Saves",
+        "Dk_Utils"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [
+    {
+        "name": "com.dk.utils.save-system",
+        "expression": "",
+        "define": "HAS_SAVE_SYSTEM"
+    },
+    {
+        "name": "com.dk.utils.stat-system",
+        "expression": "",
+        "define": "HAS_STATS_SYSTEM"
+    }],
+    "noEngineReferences": false
+}

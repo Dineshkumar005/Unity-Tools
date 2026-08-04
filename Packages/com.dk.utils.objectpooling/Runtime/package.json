@@ -1,0 +1,20 @@
+{
+  "name": "com.dk.utils.events",
+  "version": "1.0.0",
+  "displayName": "Events",
+  "description": "A comprehensive utility framework.",
+  "unity": "6000.5",
+  "author": {
+    "name": "Nightmare Games",
+    "email": "dineshkumarddk005@gmail.com"
+  },
+  "license": "MIT",
+  "keywords": [
+    "utils",
+    "framework",
+    "events"
+  ],
+  "dependencies": {
+    "com.dk.utils.core": "1.0.0"
+  }
+}

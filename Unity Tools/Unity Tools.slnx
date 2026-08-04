@@ -1,0 +1,22 @@
+﻿<Solution>
+  <Project Path="Dk_Utils.StatSystem.csproj" />
+  <Project Path="Dk_Utils.Inventory.Editor.csproj" />
+  <Project Path="Dk_Utils.csproj" />
+  <Project Path="Dk_Utils.Editor.csproj" />
+  <Project Path="Dk_Utils.Quests.csproj" />
+  <Project Path="Dk_Utils.InputSystem.csproj" />
+  <Project Path="Dk_Utils.StateMachine.csproj" />
+  <Project Path="Dk_Utils.UGUI.csproj" />
+  <Project Path="Dk_Utils.Events.csproj" />
+  <Project Path="Dk_Utils.Inventory.csproj" />
+  <Project Path="Dk_Utils.Quests.Editor.csproj" />
+  <Project Path="Dk_Utils.InputSystem.Editor.csproj" />
+  <Project Path="Dk_Utils.StatSystem.Editor.csproj" />
+  <Project Path="Dk_Utils.Saves.csproj" />
+  <Project Path="Dk_Utils.SceneManagement.csproj" />
+  <Project Path="Dk_Utils.StateMachine.Editor.csproj" />
+  <Project Path="Dk_Utils.SceneManagement.Editor.csproj" />
+  <Project Path="Dk_Utils.ObjectPooling.csproj" />
+  <Project Path="Dk_Utils.AudioTools.csproj" />
+  <Project Path="Dk_Utils.Editor.Events.csproj" />
+</Solution>

@@ -1,0 +1,24 @@
+{
+  "name": "com.dk.utils.inventory",
+  "version": "1.0.0",
+  "displayName": "Inventory",
+  "description": "A comprehensive utility framework.",
+  "unity": "6000.5",
+  "author": {
+    "name": "Nightmare Games",
+    "email": "dineshkumarddk005@gmail.com"
+  },
+  "license": "MIT",
+  "keywords": [
+    "utils",
+    "framework",
+    "inventory"
+  ],
+  "dependencies": {
+    "com.dk.utils.core": "1.0.0",
+    "com.dk.utils.objectpooling": "1.0.0"
+  },
+  "optionalDependencies": {
+    "com.dk.utils.saves": "1.0.0"
+  }
+}

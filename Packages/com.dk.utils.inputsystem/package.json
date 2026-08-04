@@ -1,0 +1,21 @@
+{
+  "name": "com.dk.utils.inputsystem",
+  "version": "1.0.0",
+  "displayName": "Input System",
+  "description": "A comprehensive utility framework.",
+  "unity": "6000.5",
+  "author": {
+    "name": "Nightmare Games",
+    "email": "dineshkumarddk005@gmail.com"
+  },
+  "license": "MIT",
+  "keywords": [
+    "utils",
+    "framework",
+    "objectPool"
+  ],
+  "dependencies": {
+    "com.dk.utils.core": "1.0.0",
+    "com.dk.utils.events": "1.0.0"
+  }
+}

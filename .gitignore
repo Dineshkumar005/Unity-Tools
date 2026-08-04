@@ -1,27 +1,4 @@
-# Ignore everything by default
-*
-
-![Unity](https://img.shields.io/badge/Unity-2021%2B-black)
-![License](https://img.shields.io/badge/License-Personal%20Use-blue)
-
-# Allow important root files
-!LICENSE.md
-!README.md
-!.gitignore
-
-!Assets/
-!Assets/**
-!Releases/
-!Releases/**
-
-Assets/*
-!Assets/ThirdParty/
-!Assets/ThirdParty/**
-
-# Keep meta files
-!Assets/ThirdParty/**/*.meta
-
-# Always ignore Unity generated stuff
+# Unity auto-generated folders to ignore
 [Ll]ibrary/
 [Tt]emp/
 [Oo]bj/
@@ -29,3 +6,25 @@ Assets/*
 [Bb]uilds/
 [Ll]ogs/
 [Uu]ser[Ss]ettings/
+[Mm]emoryCaptures/
+
+# Ignore Visual Studio / Rider cache
+.vs/
+.idea/
+*.csproj
+*.sln
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+
+# OS generated files
+.DS_Store
+Thumbs.db

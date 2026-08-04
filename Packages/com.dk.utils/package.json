@@ -1,0 +1,26 @@
+{
+  "name": "com.dk.utils.core",
+  "version": "1.0.0",
+  "displayName": "DK Utils",
+  "description": "A comprehensive utility framework.",
+  "unity": "6000.5",
+  "author": {
+    "name": "Nightmare Games",
+    "email": "dineshkumarddk005@gmail.com"
+  },
+  "license": "MIT",
+  "keywords": [
+    "utils",
+    "framework",
+    "tools",
+    "attributes"
+  ],
+  "dependencies": {
+    "com.unity.nuget.newtonsoft-json": "3.2.2",
+    "com.unity.inputsystem" : "1.19.0"
+  },
+  "optionalDependencies": {
+    "com.unity.netcode.gameobjects": "2.13.1",
+    "com.unity.addressables": "2.9.1"
+  }
+}

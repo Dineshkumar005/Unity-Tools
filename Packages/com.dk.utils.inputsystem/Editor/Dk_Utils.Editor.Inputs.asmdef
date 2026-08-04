@@ -1,0 +1,19 @@
+{
+    "name": "Dk_Utils.InputSystem.Editor",
+    "rootNamespace": "Dk_Utils.InputSystem.Editor",
+    "references": [
+        "Dk_Utils.InputSystem",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

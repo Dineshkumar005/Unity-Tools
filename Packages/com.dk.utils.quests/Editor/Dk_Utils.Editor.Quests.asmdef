@@ -1,0 +1,20 @@
+{
+    "name": "Dk_Utils.Quests.Editor",
+    "rootNamespace": "Dk_Utils.Quests.Editor",
+    "references": [
+        "Dk_Utils.Editor",
+        "Dk_Utils.Quests",
+        "Dk_Utils"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

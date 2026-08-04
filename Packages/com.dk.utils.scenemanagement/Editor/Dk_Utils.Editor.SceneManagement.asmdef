@@ -1,0 +1,32 @@
+{
+    "name": "Dk_Utils.SceneManagement.Editor",
+    "rootNamespace": "Dk_Utils.SceneManagement.Editor",
+    "references": [
+        "Dk_Utils.Editor",
+        "Dk_Utils.SceneManagement",
+        "Dk_Utils",
+        "Unity.Addressables.Editor"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [
+        {
+            "name": "com.unity.netcode.gameobjects",
+            "expression": "",
+            "define": "HAS_NETCODE"
+        },
+        {
+            "name": "com.unity.addressables",
+            "expression": "",
+            "define": "HAS_ADDRESSABLES"
+        }
+    ],
+    "noEngineReferences": false
+}

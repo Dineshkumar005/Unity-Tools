@@ -1,0 +1,23 @@
+{
+    "name": "Dk_Utils.Inventory",
+    "rootNamespace": "Dk_Utils.Inventory",
+    "references": [
+        "Dk_Utils",
+        "Dk_Utils.ObjectPooling",
+        "Dk_Utils.Saves"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [
+    {
+        "name": "com.dk.utils.saves",
+        "expression": "",
+        "define": "HAS_SAVE_SYSTEM"
+    }],
+    "noEngineReferences": false
+}

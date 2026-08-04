@@ -1,0 +1,20 @@
+{
+    "name": "Dk_Utils.StateMachine.Editor",
+    "rootNamespace": "Dk_Utils.StateMachine.Editor",
+    "references": [
+        "Dk_Utils.StateMachine",
+        "Dk_Utils.Editor",
+        "Dk_Utils"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

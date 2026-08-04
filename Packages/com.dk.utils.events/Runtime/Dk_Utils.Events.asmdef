@@ -1,0 +1,8 @@
+{
+	"name": "Dk_Utils.Events",
+	"rootNamespace": "Dk_Utils.Events",
+	"references": [
+        "Dk_Utils",
+        "Dk_Utils.Editor"
+    ]
+}
