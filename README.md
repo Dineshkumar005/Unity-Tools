@@ -98,62 +98,62 @@ Copy the URL for the package you want to install into Unity's "Add package from 
 
 **DK Utils - Core (Required)**
 ```text
-https://github.com/Dineshkumar005/Unity-Tools.git?path=/com.dk.utils
+https://github.com/Dineshkumar005/Unity-Tools.git?path=Packages/com.dk.utils
 ```
 
 **Audio Tools** (depends on Core + Events)
 ```text
-https://github.com/Dineshkumar005/Unity-Tools.git?path=/com.dk.utils.audiotools
+https://github.com/Dineshkumar005/Unity-Tools.git?path=Packages/com.dk.utils.audiotools
 ```
 
 **Events** (depends on Core)
 ```text
-https://github.com/Dineshkumar005/Unity-Tools.git?path=/com.dk.utils.events
+https://github.com/Dineshkumar005/Unity-Tools.git?path=Packages/com.dk.utils.events
 ```
 
 **Input System** (depends on Core + Events)
 ```text
-https://github.com/Dineshkumar005/Unity-Tools.git?path=/com.dk.utils.inputsystem
+https://github.com/Dineshkumar005/Unity-Tools.git?path=Packages/com.dk.utils.inputsystem
 ```
 
 **Inventory** (depends on Core + Object Pooling)
 ```text
-https://github.com/Dineshkumar005/Unity-Tools.git?path=/com.dk.utils.inventory
+https://github.com/Dineshkumar005/Unity-Tools.git?path=Packages/com.dk.utils.inventory
 ```
 
 **Object Pooling** (depends on Core)
 ```text
-https://github.com/Dineshkumar005/Unity-Tools.git?path=/com.dk.utils.objectpooling
+https://github.com/Dineshkumar005/Unity-Tools.git?path=Packages/com.dk.utils.objectpooling
 ```
 
 **Quests** (depends on Core)
 ```text
-https://github.com/Dineshkumar005/Unity-Tools.git?path=/com.dk.utils.quests
+https://github.com/Dineshkumar005/Unity-Tools.git?path=Packages/com.dk.utils.quests
 ```
 
 **Save System** (depends on Core)
 ```text
-https://github.com/Dineshkumar005/Unity-Tools.git?path=/com.dk.utils.saves
+https://github.com/Dineshkumar005/Unity-Tools.git?path=Packages/com.dk.utils.saves
 ```
 
 **Scene Management** (depends on Core)
 ```text
-https://github.com/Dineshkumar005/Unity-Tools.git?path=/com.dk.utils.scenemanagement
+https://github.com/Dineshkumar005/Unity-Tools.git?path=Packages/com.dk.utils.scenemanagement
 ```
 
 **State Machine** (depends on Core)
 ```text
-https://github.com/Dineshkumar005/Unity-Tools.git?path=/com.dk.utils.statemachine
+https://github.com/Dineshkumar005/Unity-Tools.git?path=Packages/com.dk.utils.statemachine
 ```
 
 **Stat System** (depends on Core)
 ```text
-https://github.com/Dineshkumar005/Unity-Tools.git?path=/com.dk.utils.statsystem
+https://github.com/Dineshkumar005/Unity-Tools.git?path=Packages/com.dk.utils.statsystem
 ```
 
 **UGUI** (depends on Core + Events)
 ```text
-https://github.com/Dineshkumar005/Unity-Tools.git?path=/com.dk.utils.ugui
+https://github.com/Dineshkumar005/Unity-Tools.git?path=Packages/com.dk.utils.ugui
 ```
 
 
