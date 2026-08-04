@@ -15,7 +15,7 @@
     "audio"
   ],
   "dependencies": {
-    "com.dk.utils.core": "1.0.0",
-    "com.dk.utils.events": "1.0.0"
+    "com.dk.utils.core": "https://github.com/Dineshkumar005/Unity-Tools.git?path=/Packages/com.dk.utils",
+    "com.dk.utils.events": "https://github.com/Dineshkumar005/Unity-Tools.git?path=/Packages/com.dk.utils.events"
   }
 }
