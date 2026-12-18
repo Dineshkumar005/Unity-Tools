@@ -1,5 +1,10 @@
 # Unity Tools
 
+> [!WARNING]
+> **This project is in ALPHA.**
+> APIs may change or break without notice, features may be incomplete or unstable, and bugs are expected.
+> Not recommended for production use. Use at your own risk.
+
 ![Status](https://img.shields.io/badge/status-beta-yellow)
 ![Unity](https://img.shields.io/badge/unity-6.3%2B-black)
 ![Beta](https://img.shields.io/badge/beta-purple)
